@@ -2,7 +2,7 @@
 
 How we build what [PRODUCT_DESIGN.md](PRODUCT_DESIGN.md) describes, for $0 a month in data costs.
 
-- **Stage:** design approved. Real listings match public records well enough for the free plan (section 7). The test plugin (section 9, step 2) is built with made-up homes, and works in ChatGPT on the web. Last updated 2026-12-31.
+- **Stage:** design approved. Real listings match public records well enough for the free plan (section 7). The test plugin works in ChatGPT on the web with made-up homes. The first full load has 15,875 real homes (section 3). Last updated 2026-12-31.
 - **How to read this:** facts with links come from public docs. Section 7 has what we learned from real homes. Section 8 lists what could prove this design wrong.
 
 ## 1. Overview
@@ -36,9 +36,9 @@ flowchart TB
 | ChatGPT | Turns words into criteria and explains results. Never invents homes | - |
 | Screen | Turns taps into criteria, keeps the taps, loads photos | React, bundled by Bun |
 | Tools | Check input, call the parts below, shape the answer. No logic | TypeScript on [Bun](https://bun.com/docs), MCP over HTTPS at `/mcp` |
-| Core | Filters, ranks, learns. Pure functions, no network or database | TypeScript |
+| Core | Filters, ranks, learns, over all homes in memory. Pure functions, no network or database | TypeScript |
 | Home store | Homes, facts, RentCast call count | SQLite file on a Docker volume |
-| Loader | Builds home profiles. The only part that fetches outside data | A command in the same container |
+| Loader | Builds home profiles. The only part that fetches outside data | Two commands, run on Daniel's Mac |
 
 **Why SQLite:** one server, mostly reads, a few thousand homes per area, nothing extra to run.
 
@@ -51,7 +51,7 @@ flowchart TB
 | San Francisco: some property characteristics. Exact fields not checked | [City tax rolls](https://catalog.data.gov/dataset/assessor-historical-secured-property-tax-rolls) | Free |
 | Yard size, estimated as lot minus building | Listing lot size and [Overture building outlines](https://docs.overturemaps.org/guides/buildings) | Free |
 | Nearby shops, cafes, parks and trains | [Overture Maps](https://docs.overturemaps.org/guides/places) | Free |
-| Flood zones | FEMA | Free. Usage limits not checked |
+| Flood zones | [FEMA flood map](https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServer/28), 50 homes per request, saved per home | Free |
 | Home fronts | [Google Street View](https://developers.google.com/maps/billing-and-pricing/pricing), loaded live and never stored | 10,000 a month free |
 | Lots from above | [Google satellite](https://developers.google.com/maps/documentation/maps-static), or USGS aerial photos past the cap | 10,000 a month free. USGS is free |
 
@@ -63,6 +63,7 @@ flowchart TB
 - Listings often leave out beds, baths, size or year. We store `null`, which means unknown, never 0.
 - Every fact stores its value (`yes`, `no`, `unknown`), source and date.
 - Price, status, size and bedrooms come from the listing first. Other building facts come from public records.
+- **Homes we leave out:** empty land, listings RentCast hasn't seen for 7 days, and prices under 10% of the middle price in their ZIP. Those last ones are parking spots or shares of a holiday flat.
 - If an address could match two records, we match neither. We never guess.
 - We don't store owner names.
 
@@ -71,23 +72,47 @@ flowchart TB
 - **Bay Area:** mostly price, size, age, yard and what is nearby. San Francisco lists stories for 99% of houses, but bedrooms for only 47%. Its records cover only about [645](https://fred.stlouisfed.org/data/ACTLISCOU6075) of 6,919 listings. [Alameda County](https://acgovd.alamedacountyca.gov/assessor/resources/records.htm) sells its records, and we found no free file for the other counties.
 - We only ask about features the area has data for.
 
+**How each feature is decided**
+
+| Feature | Yes when |
+|---|---|
+| `enclosed_porch`, `garage`, `basement`, `fireplace`, `central_air`, `single_story` | The county record says so. Floors are unknown for flats |
+| `older_home`, `newer_home` | Built before 1940, or from 2000 on |
+| `no_hoa` | The listing says the fee is 0. A missing fee is unknown |
+| `near_park`, `near_train`, `near_cafe`, `near_grocery` | At most 10 minutes on foot, estimated from the straight line |
+| `big_yard` | Lot minus building is 4,000 sq ft or more. Unknown for flats, because their lot is shared |
+| `quiet_street` | On a small street, over 60 m from a busy road and 200 m from a motorway. A map estimate, not measured noise |
+| `low_flood_risk` | FEMA's lowest category |
+
 ## 3. RentCast budget
 
 One account, 50 calls a month. [The terms](https://www.rentcast.io/terms-api) (section 2) bar extra accounts that get around the free limit.
 
 | Use | Calls a month |
 |---|---|
-| Bay Area sale listings | about 14 |
-| Chicago area sale listings | about 17 |
+| Bay Area sale listings | up to 14 |
+| Chicago area sale listings | up to 16 |
 | Rentals, partial | 5 |
-| Live searches elsewhere | 9 |
+| Live searches elsewhere | 7 |
 | Never used, safety margin | 5 |
 
-Counts come from Realtor.com, at 500 per call: Bay Area 6,919 ([San Francisco-Oakland](https://fred.stlouisfed.org/series/ACTLISCOU41860) plus [San Jose](https://fred.stlouisfed.org/series/ACTLISCOU41940)) and [Cook County](https://fred.stlouisfed.org/data/ACTLISCOU17031) 8,403. RentCast can't search by county, so the real number may be higher. The first page of the full load gives the active total. If they are too high, we load fewer neighborhoods, not more calls.
+Counts come from Realtor.com, at 500 per call: Bay Area 6,919 ([San Francisco-Oakland](https://fred.stlouisfed.org/series/ACTLISCOU41860) plus [San Jose](https://fred.stlouisfed.org/series/ACTLISCOU41940)) and [Cook County](https://fred.stlouisfed.org/data/ACTLISCOU17031) 8,403. RentCast can't search by county, so we search one circle per area: 40 miles for the Bay Area, 25 for Chicago. Its own totals look far too high, so we don't rely on them. Results come newest-seen first, and we stop at homes not seen for 7 days. If the calls run out first, we keep the freshest homes.
+
+**First full load, 2026-12-31**
+
+| | Bay Area sales | Bay Area rentals | Chicago sales | Chicago rentals |
+|---|---|---|---|---|
+| Homes | 5,409 | 1,000 | 7,966 | 1,500 |
+| Counties | 10 | Alameda, Santa Clara | Cook, DuPage, Will, Lake | Cook |
+| Everything seen in 7 days? | Yes | No, more exist | No, more exist | No, more exist |
+
+- The count was 37 calls after it, including two failed ones.
+- **Rentals are the weak spot.** RentCast updates them a county at a time, so the newest ones all come from one or two counties. San Francisco has none.
+- 5,357 homes matched a county record: 407 of 470 in San Francisco, and 4,950 of 8,046 in Cook County.
 
 **No surprise bills**
 - RentCast has [no hard cap](https://developers.rentcast.io/reference/billing-and-pricing) and charges [$0.20 per extra call](https://www.rentcast.io/api), so we enforce our own.
-- Every call goes through one function. It adds 1 to a counter in SQLite *before* calling and refuses at 45. Refused calls come off again, because RentCast [bills only successful ones](https://developers.rentcast.io/reference/billing-and-pricing). A timeout still counts. The count covers the last 31 days, which is safe for any billing date.
+- Every call goes through one function. It adds 1 to a counter in SQLite *before* calling and refuses at 38, which leaves 7 for live searches and 5 as a safety margin. Refused calls come off again, because RentCast [bills only successful ones](https://developers.rentcast.io/reference/billing-and-pricing). A timeout still counts. The count covers the last 31 days, which is safe for any billing date.
 - The key lives only in `.env` on the server. It never goes in git, chat, logs or a second machine.
 - Every raw response is saved. Development and tests replay saved copies and never call RentCast.
 - One search can use at most 1 live call. When they run out, we say so and offer places already loaded.
@@ -192,11 +217,15 @@ A throwaway version ran on 1,500 made-up homes. Simulated users' favorite featur
 
 | Table | Holds |
 |---|---|
-| `homes` | Address, location, buy or rent, price, beds, baths, size, status, "as of" date, and a JSON column of facts with source and date |
-| `areas` | Which places are loaded, and when |
+| `homes` | One JSON profile per home, checked against the `Home` schema. The server reads them all at startup, so restart it after a load |
 | `rentcast_calls` | Every call: time, place and filters sent, result count, path to the raw response |
 
-No users, criteria or taps are stored.
+No users, criteria or taps are stored. County addresses and flood zones are kept apart in `records.db`, which only the loader needs.
+
+**To refresh the homes**
+1. `bun src/loader/fetch-listings.ts 2027-01` uses RentCast calls. The name marks the refresh, and running the same name again reuses what is saved. Add `1` at the end to fetch only the first page per area.
+2. `bun src/loader/build-homes.ts` uses none, so rerun it freely.
+3. Restart the server.
 
 ## 7. First test: do addresses match?
 
@@ -217,7 +246,7 @@ No users, criteria or taps are stored.
 - **Size and bedrooms come from the listing first.** Size differed by more than 25% in 63 of 144 Chicago homes.
 - **Some records describe a house that is gone,** such as an 1888 record for a 2026 listing. If the listing is over 5 years newer, we don't use the record.
 - **San Francisco listings can be old:** 99 of 500 were listed over 180 days ago. Show how long a home has been listed.
-- **We don't know the number of active listings yet.** RentCast's total was 137,262 for Chicago and 40,323 for San Francisco, far above the counts in section 3. It probably includes past listings, because we hadn't asked for active ones only. The next call does.
+- **We don't know the number of active listings yet.** RentCast's total was 137,262 for Chicago and 40,323 for San Francisco, far above the counts in section 3. RentCast returns [only active ones by default](https://developers.rentcast.io/reference/sale-listings), so its idea of active is probably out of date.
 
 **How it works**
 1. Download the public addresses first, so a problem there can't waste a call.
@@ -225,15 +254,13 @@ No users, criteria or taps are stored.
 3. Write addresses the same way on both sides (`Street` to `ST`, `North` to `N`), then match on house number, street and unit. ZIPs must agree when both sides have one. San Francisco's records have none.
 4. Ignore side lots and parking spaces. If two homes could fit, use neither.
 
-**Run it:** put `RENTCAST_API_KEY` in `.env`, then `bun src/loader/test-matching.ts`, or `docker compose run --rm app bun src/loader/test-matching.ts`. The report goes to `data/matching-test/report.md`. Reruns use the saved responses and make no calls.
-
 ## 8. Untested
 
 The ChatGPT answers are from one run on 2026-12-31, on the web, with one model and made-up homes. Phones are untested. [CHATGPT_TEST.md](CHATGPT_TEST.md) has the steps to repeat it.
 
 | Question | How we find out |
 |---|---|
-| How many active listings are there, and do they fit the 50 calls? | The first page of the full load, which asks for active listings only |
+| How many current listings are there, and do they fit the 50 calls? | Bay Area sales fit. Chicago sales and all rentals have more than we can load (section 3) |
 | Does ChatGPT repeat the criteria correctly? | Yes, in every search we tried |
 | Do read-only tools run without approval prompts? | Yes |
 | What happens when someone types while picking is fullscreen? | It works. The new screen replaces the old one, which keeps its taps in the chat |
