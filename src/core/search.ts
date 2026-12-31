@@ -1,5 +1,5 @@
 import {
-  type Criteria, type Feature, type Home, type HomeSummary, LOOSENABLE, type Loosenable, type PartialCriteria,
+  type Choices, type Criteria, FEATURES, type Feature, type Home, type HomeSummary, LOOSENABLE, type Loosenable, type PartialCriteria,
   type PlaceResult, type SearchResult,
 } from "./types.ts";
 
@@ -39,6 +39,19 @@ export function findHomes(homes: Home[], c: PartialCriteria): { homes: Home[]; r
   });
   const relaxed = missed(closest, c);
   return { homes: inPlace.filter((h) => missed(h, c).every((f) => relaxed.includes(f))), relaxed };
+}
+
+/** Only offers what these homes have, so no choice is a dead end by itself. */
+export function findChoices(homes: Home[], c: PartialCriteria): Choices {
+  const here = homes.filter((h) => (!c.deal || h.deal === c.deal) && inPlaces(h, c.places));
+  const prices = here.map((h) => h.price).sort((a, b) => a - b);
+  // A few extreme prices would make the slider useless.
+  const at = (share: number) => prices[Math.floor(share * (prices.length - 1))]!;
+  return {
+    places: [...new Set([...homes.map((h) => h.area), ...(c.places ?? [])])],
+    price: c.deal && prices.length ? { min: at(0.05), max: at(0.95) } : null,
+    features: FEATURES.filter((f) => here.some((h) => h.facts[f].value === "yes")),
+  };
 }
 
 /** How many of the filters we can't check for this home. */

@@ -2,7 +2,7 @@ import type { HomeSummary } from "../core/types.ts";
 
 const WALLS = ["#e8b04a", "#6fa3a8", "#c8745a", "#8fa86b", "#d9c7a3", "#7f8fb5"];
 
-/** Draws what we know about a home. A stand-in for real photos. */
+/** Draws what we know about a home. For made-up homes, which have no photos. */
 export function HouseDrawing({ home }: { home: HomeSummary }) {
   const has = (f: HomeSummary["has"][number]) => home.has.includes(f);
   const wall = WALLS[Number(home.id.replace(/\D/g, "")) % WALLS.length];
@@ -12,7 +12,7 @@ export function HouseDrawing({ home }: { home: HomeSummary }) {
     <rect key={`${x} ${y}`} x={x} y={y} width="18" height="18" fill="#dff1f6" stroke="#fff" strokeWidth="3" />
   );
   return (
-    <svg className="drawing" viewBox="0 0 280 180" role="img" aria-label={`Drawing of ${home.address}`}>
+    <svg className="photo wide" viewBox="0 0 280 180" preserveAspectRatio="xMidYMax slice" role="img" aria-label={`Drawing of ${home.address}`}>
       <rect width="280" height="180" fill="#cfe6ee" />
       <rect y="150" width="280" height="30" fill={has("big_yard") ? "#79a65a" : "#a9b8a0"} />
       {has("near_park") && <circle cx="262" cy="118" r="26" fill="#5f8f52" />}

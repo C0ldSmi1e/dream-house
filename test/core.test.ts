@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "bun:test";
 import { choosePair, learnTaste, MAX_PICKS, rankWants } from "../src/core/learn.ts";
-import { matchPercent, searchHomes } from "../src/core/search.ts";
+import { findChoices, matchPercent, searchHomes } from "../src/core/search.ts";
 import { FEATURES, type Feature, type Home, type Pick } from "../src/core/types.ts";
 
 type Facts = Partial<Record<Feature, "yes" | "no" | "unknown">>;
@@ -107,4 +107,12 @@ test("pairs never repeat, skip Musts and features no home has, and end", () => {
   for (const p of picks.filter((p) => p.kind === "features")) {
     assert.deepEqual([p.a, p.b].sort(), ["enclosed_porch", "fireplace"]);
   }
+});
+
+test("offers only features the homes have, and prices for the chosen deal", () => {
+  const all = [home({ garage: "yes" }), home({}, { price: 700_000 }), home({ basement: "yes" }, { deal: "rent", price: 2_000 })];
+  assert.deepEqual(findChoices(all, { deal: "buy" }).features, ["garage"]);
+  assert.deepEqual(findChoices(all, { deal: "rent" }).price, { min: 2_000, max: 2_000 });
+  assert.equal(findChoices(all, {}).price, null);
+  assert.equal(findChoices([], { deal: "buy" }).price, null);
 });
