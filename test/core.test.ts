@@ -88,6 +88,6 @@ test("pairs never repeat, skip Musts and features no home has, and end", () => {
   assert.ok(keys.length > 2);
   assert.equal(new Set(keys).size, keys.length);
   for (const p of picks.filter((p) => p.kind === "features")) {
-    assert.deepEqual([p.a, p.b].sort(), ["fireplace", "enclosed_porch"]);
+    assert.deepEqual([p.a, p.b].sort(), ["enclosed_porch", "fireplace"]);
   }
 });
