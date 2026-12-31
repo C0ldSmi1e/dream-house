@@ -30,7 +30,7 @@ export function Details({ home, summary, pictures, criteria, busy, close, alike,
   const front = typeof pictures === "object" && pictures.homes.find((p) => p.id === home.id)?.frontDate;
   const stats = [
     [`$${home.price.toLocaleString("en-US")}`, home.deal === "rent" ? "a month" : "price"],
-    [home.beds, "beds"], [home.baths, "baths"], [home.sqft?.toLocaleString("en-US"), "sq ft"],
+    [home.beds === 0 ? "Studio" : home.beds, "beds"], [home.baths, "baths"], [home.sqft?.toLocaleString("en-US"), "sq ft"],
     [home.yearBuilt, "built"], [home.type, "type"],
   ];
   return (
