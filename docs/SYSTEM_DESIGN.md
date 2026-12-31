@@ -2,33 +2,43 @@
 
 How we build what [PRODUCT_DESIGN.md](PRODUCT_DESIGN.md) describes, for $0 a month in data costs.
 
-- **Stage:** proposal, nothing built yet. Last updated 2026-12-31.
+- **Stage:** design approved, nothing built yet. Last updated 2026-12-31.
 - **How to read this:** facts with links come from public docs. No real home record has been checked yet. Section 8 lists what could prove this design wrong.
 
 ## 1. Overview
 
 One Docker container on Daniel's server, with one SQLite file.
 
+**The main idea:** everything a person wants fits in one small object, called **criteria** (section 4). Typing and tapping both edit it, and every search takes the whole thing. The server remembers no users or searches.
+
 ```mermaid
-flowchart LR
-  User -->|types| ChatGPT
-  User -->|taps| Screen[Screen inside ChatGPT]
-  ChatGPT -->|criteria| Server
-  Screen -->|taps, no AI call| Server
-  Server <--> DB[(SQLite)]
-  Loader --> DB
+flowchart TB
+  subgraph Inside ChatGPT
+    ChatGPT[ChatGPT: words]
+    Screen[Our screen: taps]
+    Screen -->|note: criteria, homes shown| ChatGPT
+  end
+  subgraph Our server
+    Tools --> Core[Core: filter, rank, learn]
+    Tools --> Store[(Home store: SQLite)]
+    Tools -->|new place| Loader
+    Loader --> Store
+  end
+  ChatGPT <-->|criteria, homes| Tools
+  Screen <-->|taps, next pair| Tools
   RentCast --> Loader
-  County[City records] --> Loader
+  Records[City and county records] --> Loader
   Maps[Overture, FEMA] --> Loader
 ```
 
-| Part | Job | Built with |
+| Part | Its one job | Built with |
 |---|---|---|
-| ChatGPT | Turns typed wishes into criteria. Never picks or invents homes | - |
-| Screen | Pairs, ranking, results, details | React |
-| Server | Filters, ranks, learns, chooses the next pair | TypeScript, MCP over HTTPS at `/mcp` |
-| Loader | Builds home profiles before anyone searches | A command in the same container |
-| Database | Homes, searches, RentCast call count | SQLite file on a Docker volume |
+| ChatGPT | Turns words into criteria and explains results. Never invents homes | - |
+| Screen | Turns taps into criteria, keeps the taps, loads photos | React |
+| Tools | Check input, call the parts below, shape the answer. No logic | TypeScript, MCP over HTTPS at `/mcp` |
+| Core | Filters, ranks, learns. Pure functions, no network or database | TypeScript |
+| Home store | Homes, facts, RentCast call count | SQLite file on a Docker volume |
+| Loader | Builds home profiles. The only part that fetches outside data | A command in the same container |
 
 **Why SQLite:** one server, mostly reads, a few thousand homes per area, nothing extra to run.
 
@@ -37,28 +47,28 @@ flowchart LR
 | Need | Source | Cost |
 |---|---|---|
 | Current listings: price, beds, baths, size, year | [RentCast](https://developers.rentcast.io/reference/property-listings-schema) | 50 calls a month free |
-| New York City buildings: year built, floors, elevator or walk-up, historic district. Basement mainly for 1 to 3 family homes | [PLUTO](https://s-media.nyc.gov/agencies/dcp/assets/files/pdf/data-tools/bytes/PLUTODD.pdf) | Free |
+| Chicago area: porch, garage, basement, fireplace, central air | [Cook County](https://catalog.data.gov/dataset/assessor-single-and-multi-family-improvement-characteristics) ([field list](https://ryanzomorrodi.github.io/PA470/posts/cook_part_1/index.html)) | Free |
 | San Francisco: some property characteristics. Exact fields not checked | [City tax rolls](https://catalog.data.gov/dataset/assessor-historical-secured-property-tax-rolls) | Free |
 | Yard size, estimated as lot minus building | Listing lot size and [Overture building outlines](https://docs.overturemaps.org/guides/buildings) | Free |
-| Nearby shops, cafes and parks | [Overture Maps](https://docs.overturemaps.org/guides/places) | Free |
+| Nearby shops, cafes, parks and trains | [Overture Maps](https://docs.overturemaps.org/guides/places) | Free |
 | Flood zones | FEMA | Free. Usage limits not checked |
 | Home fronts | [Google Street View](https://developers.google.com/maps/billing-and-pricing/pricing), loaded live and never stored | 10,000 a month free |
 | Lots from above | USGS aerial photos | Free |
 
 **Two kinds of place**
-- **Prepared areas** (Bay Area, Manhattan and Brooklyn): all sale listings, joined to city records and maps ahead of time.
+- **Prepared areas** (Bay Area and Chicago area): all sale listings, joined to public records and maps ahead of time.
 - **Anywhere else in the US:** one live RentCast call returns up to 500 real listings. We save them. These homes have basic facts only, and the rest is `unknown`.
 
 **Rules**
 - Every fact stores its value (`yes`, `no`, `unknown`), source and date.
-- Price and status come from the listing. Building facts come from city records.
-- If an address could match two city records, we match neither. We never guess.
+- Price and status come from the listing. Building facts come from public records.
+- If an address could match two records, we match neither. We never guess.
 - We don't store owner names.
 
-**What we give up by using these areas**
-- We found no free record of garage, pool, fireplace, porch or deck for most homes. They stay `unknown`, so we don't ask about them there.
-- Free San Francisco records cover only about [645](https://fred.stlouisfed.org/data/ACTLISCOU6075) of the Bay Area's 6,919 listings. [Alameda County](https://acgovd.alamedacountyca.gov/assessor/resources/records.htm) sells its records, and we found no free file for the other counties.
-- Picking leans on what we do know: price, size, home type, age, yard, building type, and what is nearby.
+**What each area can show**
+- **Chicago area:** the richest home features. We found no pool or deck field. Condos have [separate records](https://catalog.data.gov/dataset/assessor-residential-condominium-unit-characteristics), so they may show fewer features.
+- **Bay Area:** mostly price, size, age, yard and what is nearby. Free San Francisco records cover only about [645](https://fred.stlouisfed.org/data/ACTLISCOU6075) of 6,919 listings. [Alameda County](https://acgovd.alamedacountyca.gov/assessor/resources/records.htm) sells its records, and we found no free file for the other counties.
+- We only ask about features the area has data for.
 
 ## 3. RentCast budget
 
@@ -67,68 +77,127 @@ One account, 50 calls a month. [The terms](https://www.rentcast.io/terms-api) (s
 | Use | Calls a month |
 |---|---|
 | Bay Area sale listings | about 14 |
-| Manhattan and Brooklyn sale listings | about 18 |
+| Chicago area sale listings | about 17 |
 | Rentals, partial | 5 |
-| Live searches elsewhere | 8 |
+| Live searches elsewhere | 9 |
 | Never used, safety margin | 5 |
 
-Counts come from Realtor.com, at 500 per call: Bay Area 6,919 ([San Francisco-Oakland](https://fred.stlouisfed.org/series/ACTLISCOU41860) plus [San Jose](https://fred.stlouisfed.org/series/ACTLISCOU41940)), and Manhattan 5,868 plus Brooklyn 2,977. RentCast can't search by county, so the real number may be higher. The first test tells us the city totals. If they are too high, we load fewer neighborhoods, not more calls.
-
-**Not prepared:** Queens, the Bronx and Staten Island. All five boroughs need about 31 calls, which doesn't fit next to the Bay Area. They still work through live search.
+Counts come from Realtor.com, at 500 per call: Bay Area 6,919 ([San Francisco-Oakland](https://fred.stlouisfed.org/series/ACTLISCOU41860) plus [San Jose](https://fred.stlouisfed.org/series/ACTLISCOU41940)) and [Cook County](https://fred.stlouisfed.org/data/ACTLISCOU17031) 8,403. RentCast can't search by county, so the real number may be higher. The first test tells us the city totals. If they are too high, we load fewer neighborhoods, not more calls.
 
 **No surprise bills**
 - RentCast has [no hard cap](https://developers.rentcast.io/reference/billing-and-pricing) and charges [$0.20 per extra call](https://www.rentcast.io/api), so we enforce our own.
 - Every call goes through one function. It adds 1 to a counter in SQLite *before* calling and refuses at 45. Retries count too. The reset day follows RentCast's billing date.
 - The key lives only in `.env` on the server. It never goes in git, chat, logs or a second machine.
 - Every raw response is saved. Development and tests replay saved copies and never call RentCast.
-- One search can use at most 2 live calls. When they run out, we say so and offer places already loaded.
+- One search can use at most 1 live call. When they run out, we say so and offer places already loaded.
 - Google: set its own [daily quota](https://developers.google.com/maps/billing-and-pricing/manage-costs) to 320, which blocks further requests. After that we show aerial photos.
 
 **Trade-off:** listings refresh monthly, so some will be gone. Every result shows its "as of" date. Refresh right before the demo.
 
-## 4. ChatGPT tools
+## 4. Tools
 
-> Still being discussed. Tool names and count may change.
+### Criteria
 
-| Tool | Who calls it | Does |
+| Field | Type | Meaning |
 |---|---|---|
-| `find_homes` | ChatGPT | Starts or changes a search. Returns a search ID and a short summary |
-| `show_homes` | ChatGPT | Opens the screen for a search |
-| `get_home` | ChatGPT, screen | Everything about one home, including weak points and unknowns |
-| `save_pick` | Screen | Records a tap, returns the next pair |
-| `set_ranking` | Screen | Saves a manual reorder or a Must |
+| `deal` | `buy` or `rent` | Required to search |
+| `places` | up to 5 of "City, ST" or ZIP | Empty means the prepared areas |
+| `priceMin`, `priceMax` | number | Dollars, per month for rent |
+| `bedsMin`, `bathsMin` | number | Minimums |
+| `musts` | up to 5 features | Filter homes out |
+| `wants` | up to 10 features, most important first | Set the % match |
+| `cannotCheck` | up to 5 short texts | Wishes we have no data for, such as "sunny kitchen" |
 
-- **Taps skip the AI**, so they stay quick and don't add chat messages.
-- **Picking opens fullscreen**, because [UI rules](https://developers.openai.com/plugins/concepts/ui-guidelines) don't allow multi-step flows in a chat card. Results can also show in chat as 3 to 8 cards.
-- **ChatGPT stays in sync.** After taps, the screen sends it a short taste summary, so "make it cheaper" works.
-- **Wishes we can't check** come back as `can't confirm`. They are never dropped silently.
-- **No login in v1.** A search has a random ID and isn't saved across chats.
+**Features** are a fixed list, so ChatGPT maps free words onto it: `porch`, `garage`, `basement`, `fireplace`, `central_air`, `big_yard`, `older_home`, `newer_home`, `single_story`, `no_hoa`, `near_park`, `near_train`, `near_cafe`, `near_grocery`, `quiet_street`, `low_flood_risk`. This is a draft until we see real records.
+
+### The five tools
+
+| Tool | Used by | Input | Output |
+|---|---|---|---|
+| `start_picking` | ChatGPT | `criteria`, all fields optional | Opens the tap screen with the first pair |
+| `search_homes` | ChatGPT, screen | `criteria`, `offset` | Up to 8 homes, best first, plus totals per place |
+| `show_homes` | ChatGPT | `homeIds` (1 to 8), `criteria` | Opens the screen with cards for those homes |
+| `get_homes` | ChatGPT, screen | `homeIds` (1 to 4) | Every fact with value, source and date, plus what is nearby and the listing office |
+| `next_pair` | Screen only | `criteria`, `picks` (all taps so far, up to 40) | The next pair and the updated `wants` |
+
+`search_homes` returns:
+
+| Field | Meaning |
+|---|---|
+| `criteria` | What was searched, repeated back |
+| `total` | How many homes fit |
+| `relaxed` | The filter we loosened because nothing fit, or `null` |
+| `homes[]` | `id`, `address`, `place`, `price`, `beds`, `baths`, `match`, `has`, `lacks`, `unknown` |
+| `byPlace[]` | `place`, `status`, `asOf`, `total`, `medianPrice`, `topMatch` |
+
+`status` is `ready`, `unknown_place` or `live_limit_reached`.
+
+A pick is `{ kind: "homes" | "features", a, b, answer: "a" | "b" | "both" | "neither" }`.
+
+### Rules
+
+- **All tools only read.** Users can choose to [approve tools that make changes](https://developers.openai.com/plugins/changelog), so read-only tools should avoid those prompts. A live search saves public listings, never anything of the user's.
+- **Search and show are separate**, as OpenAI [recommends](https://developers.openai.com/plugins/build/chatgpt-ui). ChatGPT can search several times, then draw once.
+- **Unknown home IDs are refused**, so ChatGPT can't show a made-up home.
+- **Picking opens fullscreen**, because [UI rules](https://developers.openai.com/plugins/concepts/ui-guidelines) don't allow multi-step flows in a chat card. Results also show in chat as cards.
+- **The screen keeps ChatGPT in sync** by replacing one hidden note with the criteria and homes shown. It never posts a chat message on its own.
+- **Guidance for ChatGPT** lives in the server's instructions: open the tap screen when someone is unsure, never invent homes, never ask about kids, and say what we can't check.
+- **No login in v1.** Nothing is saved across chats.
+
+### One conversation
+
+```mermaid
+sequenceDiagram
+  actor P as Person
+  participant C as ChatGPT
+  participant S as Our screen
+  participant V as Our server
+  P->>C: I don't know what I want
+  C->>V: start_picking
+  V->>S: opens with first pair
+  loop each tap
+    P->>S: taps a picture
+    S->>V: next_pair with all taps
+    V->>S: next pair, new ranking
+  end
+  S->>V: search_homes
+  V->>S: real homes, best first
+  S->>C: note: criteria, homes shown
+  P->>C: Make it cheaper
+  C->>V: search_homes with a lower price
+  C->>V: show_homes
+  V->>S: new cards
+```
+
+Someone who knows what they want skips the picking.
 
 ## 5. Matching and learning
 
-1. **Filter** by place, rent or buy, size, budget and Musts. If a Must is `unknown`, the home goes in a separate "can't confirm" group.
-2. **Score** each preference: yes = 1, no = 0, unknown = 0.5. The % match is the weighted average, so missing data can't look like a perfect match.
-3. **Learn:** each feature has a weight and a confidence. Picking home A raises the features only A has and lowers those only B has. "Both" raises both, and "Neither" lowers both.
+1. **Filter** by place, buy or rent, budget, beds, baths and Musts. Homes where a Must is `unknown` stay, but rank last and say so.
+2. **Score** each want: yes = 1, unknown = 0.5, no = 0. Wants higher in the list weigh more. The % match is the weighted average, so missing data can't look like a perfect match. With no wants, there is no percentage.
+3. **Learn:** replay all taps from the start. Picking home A raises the features only A has and lowers those only B has. "Both" raises both, and "Neither" lowers both. Undo removes the last tap.
 4. **Ask next:** choose the pair that tests the features we are least sure about.
-5. **Manual order wins.** Taps never undo a reorder or a Must.
+5. **What the user set wins.** While picking, `criteria.wants` holds only what the user typed or placed by hand. `next_pair` keeps those first, in that order, and adds learned wants after them.
 6. **No exact match:** relax one filter at a time and show the closest homes.
+
+A throwaway version ran on 1,500 made-up homes. Simulated users' favorite feature reached the top 3 in 71% of runs after 12 taps and 84% after 20. That shows the method can learn, not how it does with real people.
 
 ## 6. Database
 
 | Table | Holds |
 |---|---|
-| `homes` | Address, location, basic columns, and a JSON column of facts with source and date |
-| `listings` | Home, sale or rent, price, status, "as of" date |
-| `searches` | Criteria, weights, manual ranking |
-| `picks` | Every tap, in order |
-| `rentcast_calls` | Every call: time, query, result count, path to the raw response |
+| `homes` | Address, location, buy or rent, price, beds, baths, size, status, "as of" date, and a JSON column of facts with source and date |
+| `areas` | Which places are loaded, and when |
+| `rentcast_calls` | Every call: time, place and filters sent, result count, path to the raw response |
+
+No users, criteria or taps are stored.
 
 ## 7. First test: do addresses match?
 
 This decides whether the free plan works. It uses **2 RentCast calls**.
 
-1. Fetch 500 sale listings in San Francisco and 500 in Brooklyn, asking for the total count too.
-2. Download both city files, which uses no RentCast calls.
+1. Fetch 500 sale listings in Chicago and 500 in San Francisco, asking for the total count too.
+2. Download the Cook County and San Francisco files, which uses no RentCast calls.
 3. Clean addresses the same way on both sides (`Street` to `ST`, `North` to `N`, unit split out), then match on house number, street and ZIP.
 4. Report the match rate by home type, how often each feature is filled in, and the total listings per city.
 5. Check 25 matches per city by hand.
@@ -139,7 +208,7 @@ This decides whether the free plan works. It uses **2 RentCast calls**.
 | 60% to 85% | Add matching by map location, using the saved responses |
 | Below 60% | Launch on listing and map facts only |
 
-Condos and co-ops are reported separately. PLUTO has one record per condo building, so it can describe the building but not the unit. The cutoffs are our judgment, not a standard.
+Condos are reported separately, because units are harder to match and Cook County keeps them in another dataset. The cutoffs are our judgment, not a standard.
 
 **How it runs with the key only on the server**
 1. Daniel puts `RENTCAST_API_KEY` in `.env` on the server.
@@ -153,16 +222,18 @@ If we load soon after, these 2 calls count as the first pages of the full load.
 
 | Question | How we find out |
 |---|---|
-| Do listings match city records? | Section 7 |
-| Are city records filled in and current? | Section 7 |
-| Does the open screen update when someone types in chat? | Small test plugin with fake homes, before the real screen |
+| Do listings match public records? | Section 7 |
+| Are the records filled in and current? | Section 7 |
+| Does ChatGPT repeat the criteria correctly? | Test plugin. If not, return a short code that ChatGPT passes back |
+| Do read-only tools run without approval prompts? | Test plugin. If not, let `show_homes` also do the search |
+| What happens when someone types while picking is fullscreen? | Test plugin. If it breaks, return to the chat view first |
 | Are taps fast enough? | Measure in ChatGPT. If slow, load the next pairs early |
-| May we show PLUTO data publicly? | Read its full terms before launch |
+| May we show Cook County data publicly? | Read its terms before launch. The catalog page states no license |
 
 ## 9. Build order
 
 1. Matching test (section 7)
-2. Test plugin on the domain: open screen, tap, type
+2. Test plugin on Daniel's domain, with all five tools and made-up homes
 3. Loader and home profiles
 4. Search, ranking and learning
 5. Real screen
