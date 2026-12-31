@@ -36,39 +36,42 @@ export type Criteria = z.infer<typeof Criteria>;
 export const PartialCriteria = Criteria.partial();
 export type PartialCriteria = z.infer<typeof PartialCriteria>;
 
-export type Fact = {
-  value: "yes" | "no" | "unknown";
-  source: string | null;
-  asOf: string | null;
-};
+export const Fact = z.object({
+  value: z.enum(["yes", "no", "unknown"]),
+  source: z.string().nullable(),
+  asOf: z.string().nullable(),
+});
+export type Fact = z.infer<typeof Fact>;
 
-export type Home = {
-  id: string;
-  address: string;
-  /** "City, ST" */
-  place: string;
-  zip: string;
-  /** The prepared area it belongs to */
-  area: string;
-  deal: Deal;
-  price: number;
-  beds: number;
-  baths: number;
-  sqft: number;
-  yearBuilt: number;
-  asOf: string;
-  listingOffice: string;
-  nearby: { what: string; minutesWalk: number }[];
-  facts: Record<Feature, Fact>;
-};
+export const HOME_TYPES = ["House", "Townhouse", "Condo", "Apartment", "Multi-family", "Manufactured"] as const;
 
-export const HomeSummary = z.object({
+/** Many real listings leave details out. null means unknown, never zero. */
+export const Home = z.object({
   id: z.string(),
   address: z.string(),
-  place: z.string(),
-  price: z.number(),
-  beds: z.number(),
-  baths: z.number(),
+  place: z.string().describe('"City, ST"'),
+  zip: z.string(),
+  area: z.string().describe("The prepared area it belongs to"),
+  location: z.object({ lat: z.number(), lon: z.number() }).nullable(),
+  type: z.enum(HOME_TYPES).nullable(),
+  deal: Deal,
+  price: z.number().positive(),
+  beds: z.number().nullable().describe("0 is a studio, null is unknown"),
+  baths: z.number().nullable().describe("null is unknown"),
+  sqft: z.number().nullable().describe("null is unknown"),
+  yearBuilt: z.number().nullable().describe("null is unknown"),
+  listedOn: z.string().nullable().describe("Date it went on the market"),
+  asOf: z.string().describe("Date the listing was last seen"),
+  listingOffice: z.string().nullable(),
+  nearby: z.array(z.object({ what: z.string(), minutesWalk: z.number() })),
+  facts: z.record(Feature, Fact),
+});
+export type Home = z.infer<typeof Home>;
+
+export const HomeSummary = Home.pick({
+  id: true, address: true, place: true, location: true, type: true, price: true,
+  beds: true, baths: true, sqft: true, yearBuilt: true, listedOn: true, asOf: true,
+}).extend({
   match: z.number().nullable().describe("% match with the wants. null when there are no wants"),
   has: z.array(Feature).describe("Every feature we know this home has"),
   lacks: z.array(Feature).describe("Musts and wants this home does not have"),

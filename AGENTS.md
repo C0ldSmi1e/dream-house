@@ -18,7 +18,8 @@ Dream House is a ChatGPT plugin that finds real US homes. People react to pictur
 5. **Prove it works.** Run it, test what could break, and say what you didn't check.
 6. **Check the docs, not your memory.** ChatGPT plugins change often.
 7. **Write for people.** Clear names, short docs, small PRs. Lead with the point.
-8. **File names are kebab-case**, such as `top-bar.tsx`.
+8. **Check data with [Zod](https://zod.dev) where it comes in:** API responses, public records, settings, tool inputs. Derive types from the schemas.
+9. **File names are kebab-case**, such as `top-bar.tsx`.
 
 ## Hard limits
 

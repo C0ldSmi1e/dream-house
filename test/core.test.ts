@@ -12,6 +12,7 @@ function home(facts: Facts = {}, rest: Partial<Home> = {}): Home {
   return {
     id: `t${next++}`, address: "1 Test St", place: "Springfield, IL", zip: "62701", area: "Test area",
     deal: "buy", price: 500_000, beds: 3, baths: 2, sqft: 1500, yearBuilt: 1980, asOf: "2026-01-01",
+    location: null, type: "House", listedOn: null,
     listingOffice: "Office", nearby: [],
     facts: Object.fromEntries(FEATURES.map((f) =>
       [f, { value: facts[f] ?? "no", source: "test", asOf: null }])) as Home["facts"],
@@ -33,6 +34,14 @@ test("a Must removes homes without it, and keeps unknown ones last", () => {
   const result = searchHomes([unsure, home({ enclosed_porch: "yes" }), has], { deal: "buy", musts: ["garage"], wants: ["enclosed_porch"] });
   assert.deepEqual(ids(result.homes), [has.id, unsure.id]);
   assert.deepEqual(result.homes[1]!.unknown, ["garage"]);
+});
+
+test("homes with unknown beds stay, but rank last and never become zero", () => {
+  const unsure = home({}, { beds: null, price: 100_000 });
+  const fits = home({}, { beds: 3 });
+  const result = searchHomes([unsure, home({}, { beds: 1 }), fits], { deal: "buy", bedsMin: 2 });
+  assert.deepEqual(ids(result.homes), [fits.id, unsure.id]);
+  assert.equal(result.homes[1]!.beds, null);
 });
 
 test("when nothing fits, it shows the closest homes and says what gave", () => {
