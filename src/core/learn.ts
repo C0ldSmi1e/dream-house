@@ -1,8 +1,9 @@
-import { findHomes } from "./search.ts";
-import { FEATURES, type Feature, type Home, type Pair, type PartialCriteria, type Pick } from "./types.ts";
+/** Learns what someone wants from their taps, and picks what to ask next. */
+import { findChoices, findHomes, summarize } from "./search.ts";
+import {
+  FEATURES, type Feature, type Home, MAX_PICKS, MAX_WANTS, type NextPair, type Pair, type PartialCriteria, type Pick,
+} from "./types.ts";
 
-export const MAX_PICKS = 40;
-const MAX_WANTS = 10;
 const HOMES_COMPARED = 60;
 /** More than one person can see in all their pairs */
 const ENOUGH_HOMES = 2 * MAX_PICKS + 20;
@@ -14,8 +15,23 @@ const no = (h: Home, f: Feature) => h.facts[f].value === "no";
 /** Features `a` has and `b` is known to lack. */
 const onlyIn = (a: Home, b: Home) => FEATURES.filter((f) => yes(a, f) && no(b, f));
 
+/** What the taps taught so far, and the next pair to show. `areas` are always offered as places. */
+export function nextPair(homes: Home[], c: PartialCriteria, picks: Pick[], areas: string[]): Omit<NextPair, "notLoaded"> {
+  const taste = learnTaste(homes, picks);
+  const found = findHomes(homes, c);
+  const pair = choosePair(found.homes, c, picks, taste);
+  const shown = pair?.kind === "homes" ? [pair.a, pair.b] : [];
+  return {
+    pair,
+    homes: shown.map((id) => summarize(homes.find((h) => h.id === id)!, c)),
+    wants: rankWants(taste, c),
+    total: found.relaxed.length ? 0 : found.homes.length,
+    choices: findChoices(homes, c, areas),
+  };
+}
+
 /** Replays every tap from the start, so undo is just removing the last one. */
-export function learnTaste(homes: Home[], picks: Pick[]): Taste {
+function learnTaste(homes: Home[], picks: Pick[]): Taste {
   const byId = new Map(homes.map((h) => [h.id, h]));
   const taste = Object.fromEntries(FEATURES.map((f) => [f, { weight: 0, asked: 0 }])) as Taste;
   const sum = (features: Feature[]) => features.reduce((s, f) => s + taste[f].weight, 0);
@@ -57,7 +73,7 @@ export function learnTaste(homes: Home[], picks: Pick[]): Taste {
 const OPPOSITE: Partial<Record<Feature, Feature>> = { older_home: "newer_home", newer_home: "older_home" };
 
 /** What the person typed or placed by hand stays first, in order. Learned wants follow. */
-export function rankWants(taste: Taste, c: PartialCriteria): Feature[] {
+function rankWants(taste: Taste, c: PartialCriteria): Feature[] {
   const set = c.wants ?? [];
   const byHand = [...set, ...(c.musts ?? [])];
   const loses = (f: Feature) => {
@@ -71,9 +87,8 @@ export function rankWants(taste: Taste, c: PartialCriteria): Feature[] {
 }
 
 /** The pair that best tests the features we are least sure about, or null when there is nothing left to ask. */
-export function choosePair(homes: Home[], c: PartialCriteria, picks: Pick[], taste: Taste): Pair | null {
+function choosePair(pool: Home[], c: PartialCriteria, picks: Pick[], taste: Taste): Pair | null {
   if (picks.length >= MAX_PICKS) return null;
-  const pool = findHomes(homes, c).homes;
   // Only ask about features that some of these homes have and some lack.
   const askable = FEATURES.filter((f) =>
     !c.musts?.includes(f) && pool.some((h) => yes(h, f)) && pool.some((h) => no(h, f)));

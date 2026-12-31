@@ -7,9 +7,8 @@ import { join } from "node:path";
 import type { Database } from "bun:sqlite";
 import { DuckDBInstance } from "@duckdb/node-api";
 import { z } from "zod";
-import type { Circle } from "./areas.ts";
+import type { Circle, Point } from "../geo.ts";
 
-export type Point = { lat: number; lon: number };
 export type Surroundings = {
   /** Minutes on foot to the nearest one, up to 20 */
   nearby: { what: string; minutesWalk: number }[];
@@ -17,13 +16,14 @@ export type Surroundings = {
   footprint: number | null;
   quietStreet: boolean | null;
 };
-export type MapFacts = { release: string; at: (point: Point) => Surroundings | undefined };
+type MapFacts = (point: Point) => Surroundings | undefined;
 
 const BUCKET = "https://overturemaps-us-west-2.s3.amazonaws.com";
 const MAX_MINUTES = 20;
 /** Metres a minute on foot. Streets aren't straight lines, so 1 metre on the map is about 1.3 on foot. */
 const METRES_PER_MINUTE = 80 / 1.3;
-const BUSY_ROADS = "('motorway', 'trunk', 'primary', 'secondary')";
+const BUSY_ROADS = "'motorway', 'trunk', 'primary', 'secondary'";
+const SMALL_ROADS = "'tertiary', 'residential', 'living_street', 'unclassified'";
 
 const Row = z.object({
   lat: z.number(), lon: z.number(),
@@ -131,7 +131,7 @@ export async function mapFacts(store: Database, circle: Circle, points: Point[],
           AND (basic_category IN ('cafe', 'coffee_shop') OR taxonomy.primary LIKE '%grocery_store'
             OR taxonomy.primary = 'supermarket');
     CREATE TABLE roads AS SELECT class, ${metres("geometry")} AS g FROM ${files("roads")}
-      WHERE ${box} AND subtype = 'road' AND class IN ${BUSY_ROADS.replace(")", ", 'tertiary', 'residential', 'living_street', 'unclassified')")};
+      WHERE ${box} AND subtype = 'road' AND class IN (${BUSY_ROADS}, ${SMALL_ROADS});
     CREATE TABLE buildings AS SELECT ${metres("geometry")} AS g FROM ${files("buildings")} WHERE ${box};
   `;
 
@@ -149,7 +149,7 @@ export async function mapFacts(store: Database, circle: Circle, points: Point[],
       FROM homes h JOIN buildings b ON ST_DWithin(h.g, b.g, 10) GROUP BY ALL
     ), streets AS (
       SELECT h.lat, h.lon, arg_min(class, ST_Distance(h.g, r.g)) AS roadClass,
-        min(ST_Distance(h.g, r.g)) FILTER (class IN ${BUSY_ROADS}) AS busy,
+        min(ST_Distance(h.g, r.g)) FILTER (class IN (${BUSY_ROADS})) AS busy,
         min(ST_Distance(h.g, r.g)) FILTER (class = 'motorway') AS motorway
       FROM homes h JOIN roads r ON ST_DWithin(h.g, r.g, 200) GROUP BY ALL
     )
@@ -166,17 +166,14 @@ export async function mapFacts(store: Database, circle: Circle, points: Point[],
     db.closeSync();
   }
   const rows = new Map(z.array(Row).parse(result.getRowObjectsJson()).map((row) => [`${row.lat},${row.lon}`, row]));
-  return {
-    release,
-    at(point) {
-      const row = rows.get(`${point.lat},${point.lon}`);
-      return row && {
-        nearby: (["Park", "Train", "Cafe", "Grocery"] as const).flatMap((what) =>
-          row[what] === null ? [] : [{ what, minutesWalk: Math.max(1, Math.ceil(row[what] / METRES_PER_MINUTE)) }]),
-        footprint: row.footprint,
-        quietStreet: isQuiet(row.roadClass, row.busy, row.motorway),
-      };
-    },
+  return (point) => {
+    const row = rows.get(`${point.lat},${point.lon}`);
+    return row && {
+      nearby: (["Park", "Train", "Cafe", "Grocery"] as const).flatMap((what) =>
+        row[what] === null ? [] : [{ what, minutesWalk: Math.max(1, Math.ceil(row[what] / METRES_PER_MINUTE)) }]),
+      footprint: row.footprint,
+      quietStreet: isQuiet(row.roadClass, row.busy, row.motorway),
+    };
   };
 }
 

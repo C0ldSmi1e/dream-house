@@ -1,25 +1,23 @@
 import { registerAppResource, registerAppTool, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
 import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { choosePair, learnTaste, MAX_PICKS, rankWants } from "./core/learn.ts";
-import { findChoices, findHomes, searchHomes, summarize } from "./core/search.ts";
+import { nextPair } from "./core/learn.ts";
+import { searchHomes, summarize } from "./core/search.ts";
 import {
-  Criteria, type Home, NextPair, PartialCriteria, Pick, PicturesResult, type ScreenData, SearchResult,
+  Criteria, type Home, HOMES_PER_PAGE, MAX_PICKS, NextPair, PartialCriteria, Pick, PicturesResult, type ScreenData, SearchResult,
 } from "./core/types.ts";
 import type { Homes } from "./homes.ts";
 import { PICTURE_HOSTS } from "./pictures.ts";
 
-export type ToolCall = { tool: string; ms: number; input: unknown; error?: string };
-
 type Options = {
   homes: Homes;
-  /** Where the homes come from, such as "These homes are made up". Shown on screen, and said by ChatGPT. */
-  note: string;
   pictures: (homes: Home[]) => Promise<PicturesResult>;
   /** The built screen, as one HTML string */
   screen: string;
-  onCall?: (call: ToolCall) => void;
 };
+
+/** Shown on screen, and said by ChatGPT. */
+const NOTE = "Real listings, but some may be gone by now. Outside the Bay Area and Chicago area, we only know what the listing and maps say.";
 
 const INSTRUCTIONS = `Dream House helps people find a US home to buy or rent.
 - Unsure? Call start_picking, don't ask many questions.
@@ -32,7 +30,7 @@ const INSTRUCTIONS = `Dream House helps people find a US home to buy or rent.
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 
-export function createTools({ homes, note, pictures, screen, onCall }: Options): McpServer {
+export function createTools({ homes, pictures, screen }: Options): McpServer {
   const server = new McpServer({ name: "dream-house", version: "0.1.0" }, { instructions: INSTRUCTIONS });
   /** No place named means the prepared areas, not places others searched. */
   const inAreas = <C extends PartialCriteria>(c: C): C => (c.places?.length ? c : { ...c, places: homes.areas });
@@ -48,20 +46,17 @@ export function createTools({ homes, note, pictures, screen, onCall }: Options):
     return ids.map((id) => byId.get(id)!);
   }
 
-  /** Runs one tool, reports the call, and gives the answer as both data and text. */
+  /** Runs one tool, and gives the answer as both data and text. */
   function answer<Input, Output extends Record<string, unknown>>(
     tool: string, run: (input: Input) => Output | Promise<Output>, text: (output: Output) => string = JSON.stringify,
   ) {
     return async (input: Input) => {
-      const start = performance.now();
-      const ms = () => Math.round(performance.now() - start);
       try {
         const output = await run(input);
-        onCall?.({ tool, ms: ms(), input });
         return { structuredContent: output, content: [{ type: "text" as const, text: text(output) }] };
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
-        onCall?.({ tool, ms: ms(), input, error: message });
+        console.error(`${tool} failed:`, message);
         return { isError: true, content: [{ type: "text" as const, text: message }] };
       }
     };
@@ -81,8 +76,8 @@ export function createTools({ homes, note, pictures, screen, onCall }: Options):
   }, answer(
     "start_picking",
     ({ criteria, picks }: { criteria: PartialCriteria; picks: Pick[] }): ScreenData => {
-      learnTaste(homes.all(), picks); // Refuses homes that don't exist
-      return { view: "picking", note, criteria, picks };
+      getHomes(picks.flatMap((p) => (p.kind === "homes" ? [p.a, p.b] : []))); // Refuses homes that don't exist
+      return { view: "picking", note: NOTE, criteria, picks };
     },
     () => "The picking screen is open. Let the person tap. Their criteria will follow from the screen.",
   ));
@@ -101,14 +96,14 @@ export function createTools({ homes, note, pictures, screen, onCall }: Options):
     annotations: READ_ONLY,
   }, answer("search_homes", async ({ criteria, offset }: { criteria: Criteria; offset: number }) => {
     const notLoaded = await homes.load(criteria.places ?? [], criteria.deal, [...criteria.musts ?? [], ...criteria.wants ?? []]);
-    return { note, criteria, ...searchHomes(homes.all(), inAreas(criteria), offset, notLoaded) };
+    return { note: NOTE, criteria, ...searchHomes(homes.all(), inAreas(criteria), offset, notLoaded) };
   }));
 
   registerAppTool(server, "show_homes", {
     title: "Show homes",
     description: "Shows homes as picture cards. Use once, after search_homes, with the IDs to show.",
     inputSchema: z.object({
-      homeIds: z.array(z.string()).min(1).max(8).describe("IDs from search_homes, best first"),
+      homeIds: z.array(z.string()).min(1).max(HOMES_PER_PAGE).describe("IDs from search_homes, best first"),
       criteria: PartialCriteria.describe("The same criteria as the search"),
     }),
     annotations: READ_ONLY,
@@ -116,7 +111,7 @@ export function createTools({ homes, note, pictures, screen, onCall }: Options):
   }, answer(
     "show_homes",
     ({ homeIds, criteria }: { homeIds: string[]; criteria: PartialCriteria }): ScreenData => ({
-      view: "homes", note, criteria, homes: getHomes(homeIds).map((h) => summarize(h, criteria)),
+      view: "homes", note: NOTE, criteria, homes: getHomes(homeIds).map((h) => summarize(h, criteria)),
     }),
     () => "The homes are on screen. Don't list them again.",
   ));
@@ -127,7 +122,7 @@ export function createTools({ homes, note, pictures, screen, onCall }: Options):
       + "Use for questions about a home or to compare homes.",
     inputSchema: z.object({ homeIds: z.array(z.string()).min(1).max(4).describe("IDs from search_homes") }),
     annotations: READ_ONLY,
-  }, answer("get_homes", ({ homeIds }: { homeIds: string[] }) => ({ note, homes: getHomes(homeIds) })));
+  }, answer("get_homes", ({ homeIds }: { homeIds: string[] }) => ({ note: NOTE, homes: getHomes(homeIds) })));
 
   registerAppTool(server, "next_pair", {
     title: "Next pair",
@@ -136,27 +131,15 @@ export function createTools({ homes, note, pictures, screen, onCall }: Options):
     outputSchema: NextPair,
     annotations: READ_ONLY,
     _meta: { ui: { visibility: ["app"] } },
-  }, answer("next_pair", async ({ criteria: asked, picks }: { criteria: PartialCriteria; picks: Pick[] }): Promise<NextPair> => {
-    const notLoaded = asked.deal ? await homes.load(asked.places ?? [], asked.deal) : [];
-    const criteria = inAreas(asked);
-    const all = homes.all();
-    const taste = learnTaste(all, picks);
-    const pair = choosePair(all, criteria, picks, taste);
-    const fits = findHomes(all, criteria);
-    return {
-      pair,
-      homes: pair?.kind === "homes" ? getHomes([pair.a, pair.b]).map((h) => summarize(h, criteria)) : [],
-      wants: rankWants(taste, criteria),
-      total: fits.relaxed.length ? 0 : fits.homes.length,
-      choices: findChoices(all, criteria, homes.areas),
-      notLoaded,
-    };
+  }, answer("next_pair", async ({ criteria, picks }: { criteria: PartialCriteria; picks: Pick[] }): Promise<NextPair> => {
+    const notLoaded = criteria.deal ? await homes.load(criteria.places ?? [], criteria.deal) : [];
+    return { ...nextPair(homes.all(), inAreas(criteria), picks, homes.areas), notLoaded };
   }));
 
   registerAppTool(server, "get_pictures", {
     title: "Get pictures",
     description: "For the screen only. Finds a street and an aerial picture of 1 to 8 homes.",
-    inputSchema: z.object({ homeIds: z.array(z.string()).min(1).max(8) }),
+    inputSchema: z.object({ homeIds: z.array(z.string()).min(1).max(HOMES_PER_PAGE) }),
     outputSchema: PicturesResult,
     // Asks Google for pictures, and counts them against our daily cap.
     annotations: { ...READ_ONLY, idempotentHint: false, openWorldHint: true },

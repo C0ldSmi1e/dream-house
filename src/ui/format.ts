@@ -1,5 +1,4 @@
 import type { Feature, HomeSummary, Loosenable, PartialCriteria } from "../core/types.ts";
-import { LABELS } from "./features.tsx";
 
 export const count = (n: number, what: string) => `${n.toLocaleString("en-US")} ${what}${n === 1 ? "" : "s"}`;
 

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// A draft until we see real records. Order is how the screen lists them.
+/** Everything we can check about a home. Order is how the screen lists them. */
 export const FEATURES = [
   "enclosed_porch", "garage", "basement", "fireplace", "central_air", "big_yard",
   "older_home", "newer_home", "single_story", "no_hoa",
@@ -14,6 +14,11 @@ export type Feature = z.infer<typeof Feature>;
 export const Deal = z.enum(["buy", "rent"]);
 export type Deal = z.infer<typeof Deal>;
 
+export const MAX_MUSTS = 5;
+export const MAX_WANTS = 10;
+export const MAX_PICKS = 40;
+export const HOMES_PER_PAGE = 8;
+
 /** Everything a person wants. Typing and tapping both edit it. */
 export const Criteria = z.object({
   deal: Deal.describe("buy or rent"),
@@ -25,9 +30,9 @@ export const Criteria = z.object({
     .describe('"2 bed" is bedsMin 2 and bedsMax 2. "2+ beds" or "at least 2" is only bedsMin 2'),
   bedsMax: z.number().min(0).max(10).optional(),
   bathsMin: z.number().min(0).max(10).optional(),
-  musts: z.array(Feature).max(5).optional()
+  musts: z.array(Feature).max(MAX_MUSTS).optional()
     .describe("Only features the person says they must have. These remove homes"),
-  wants: z.array(Feature).max(10).optional()
+  wants: z.array(Feature).max(MAX_WANTS).optional()
     .describe("Features the person would like, most important first. These set the % match"),
   cheapest: z.boolean().optional()
     .describe('Lowest price first. Only when they ask for the cheapest, or for "something cheaper" without a price'),

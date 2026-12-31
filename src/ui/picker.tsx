@@ -1,14 +1,13 @@
 import type { App } from "@modelcontextprotocol/ext-apps/react";
 import { useEffect, useState } from "react";
 import { type Answer, type Feature, NextPair, type PartialCriteria, type Pick, SearchResult } from "../core/types.ts";
-import { FeaturePicture } from "./feature-picture.tsx";
-import { LABELS, Ranking } from "./features.tsx";
-import { Filters } from "./filters.tsx";
+import { Ranking } from "./features.tsx";
 import { count } from "./format.ts";
-import { HomeCard } from "./home-card.tsx";
 import { Credit, usePictures } from "./home-pictures.tsx";
-import { Asked, type Found, Homes } from "./homes.tsx";
+import { type Found, Homes } from "./homes.tsx";
 import { call, goFullscreen, tellChatGPT, useRun, useTop } from "./host.ts";
+import { Intro } from "./intro.tsx";
+import { PairChoice } from "./pair-choice.tsx";
 import { Problem } from "./problem.tsx";
 import { useDetails } from "./use-details.tsx";
 import { YourList } from "./your-list.tsx";
@@ -35,6 +34,7 @@ export function Picker({ app, start, startPicks, fullscreen }: Props) {
   const pictures = usePictures(app, view === "pick" ? homes : []);
   const musts = said.musts ?? [];
   const wants = (next?.wants ?? said.wants ?? []).filter((f) => !removed.includes(f));
+  const ranking = [...musts, ...wants];
   const criteria = { ...said, wants };
   const details = useDetails({ app, criteria, pictures, running, found: showHomes });
 
@@ -97,22 +97,12 @@ export function Picker({ app, start, startPicks, fullscreen }: Props) {
   if (view === "start" || (!fullscreen && !inChat)) {
     const started = picks.length > 0;
     return (
-      <section className="intro" aria-busy={busy}>
-        <h2>{started ? "Your picks so far" : "What feels like home?"}</h2>
-        {started ? <><Asked criteria={said} /><Ranking features={[...musts, ...wants]} /></> : <Filters criteria={said} choices={next?.choices} change={change} />}
-        {problem}
-        {busy && !!places.length && <p className="quiet wait" role="status">Finding homes in {places.join(" and ")}</p>}
-        {!busy && missing.map(({ place, status }) => (
-          <p key={place} role="alert">
-            {status === "live_limit_reached" ? `We can't add ${place} until next month. Try another place.` : <>
-              Homes in {place} didn't load. <button onClick={() => load(said, picks)}>Try again</button>
-            </>}
-          </p>
-        ))}
+      <Intro criteria={said} ranking={started ? ranking : undefined} choices={next?.choices} change={change}
+        missing={missing} busy={busy} reload={() => load(said, picks)} problem={problem}>
         {started
           ? <div className="row">{!noHomes && see}<button disabled={busy || !next} onClick={begin}>{roundDone ? "Your list" : "Keep picking"}</button></div>
           : <button className="main" disabled={busy || !said.deal || !next || noHomes} onClick={begin}>Start</button>}
-      </section>
+      </Intro>
     );
   }
   if (!next) return problem;
@@ -130,7 +120,7 @@ export function Picker({ app, start, startPicks, fullscreen }: Props) {
   if (view === "list" || !pair) {
     return (
       <section aria-busy={busy}>
-        <h2>{musts.length || wants.length ? "Your list" : "What matters to you?"}</h2>
+        <h2>{ranking.length ? "Your list" : "What matters to you?"}</h2>
         <YourList musts={musts} wants={wants} criteria={said} choices={next.choices} change={change} />
         {problem}
         <div className="bar">
@@ -142,32 +132,13 @@ export function Picker({ app, start, startPicks, fullscreen }: Props) {
   }
 
   const tap = (answer: Answer) => load(said, [...picks, { ...pair, answer }]);
-  const [a, b] = homes;
   return (
     <section aria-busy={busy}>
       <div className="top">
         <h2>{pair.kind === "homes" ? "Which home?" : "Which matters more?"}</h2>
         <span className="quiet">{(picks.length % ROUND) + 1} of {ROUND}</span>
       </div>
-      {pair.kind === "homes" && a && b && (
-        <div className="pair">
-          {([["a", a, b], ["b", b, a]] as const).map(([side, home, other]) => (
-            <HomeCard key={home.id} home={home} pictures={pictures} asked={[...musts, ...wants]} busy={busy}
-              only={home.has.filter((f) => !other.has.includes(f))} pick={() => tap(side)}>
-              <button className="link" disabled={busy} onClick={() => details.show(home)} aria-label={`Details for ${home.address}`}>Details</button>
-            </HomeCard>
-          ))}
-        </div>
-      )}
-      {pair.kind === "features" && (
-        <div className="pair features">
-          {(["a", "b"] as const).map((side) => (
-            <button key={pair[side]} className="card" disabled={busy} onClick={() => tap(side)}>
-              <FeaturePicture feature={pair[side]} /><strong>{LABELS[pair[side]]}</strong>
-            </button>
-          ))}
-        </div>
-      )}
+      <PairChoice pair={pair} homes={homes} pictures={pictures} asked={ranking} busy={busy} tap={tap} showDetails={details.show} />
       {problem}
       <div className="row">
         <button disabled={busy} onClick={() => tap("both")}>Both</button>
@@ -175,7 +146,7 @@ export function Picker({ app, start, startPicks, fullscreen }: Props) {
         {!!picks.length && <button className="link" disabled={busy} onClick={() => load(said, picks.slice(0, -1))}>Undo</button>}
         {!!picks.length && <button className="last" disabled={busy} onClick={() => setView("list")}>Your list</button>}
       </div>
-      <Ranking features={[...musts, ...wants]} />
+      <Ranking features={ranking} />
       {pair.kind === "homes" ? <Credit pictures={pictures} /> : <p className="quiet">Example pictures, not a listed home.</p>}
     </section>
   );

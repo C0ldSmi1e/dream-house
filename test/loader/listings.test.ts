@@ -5,11 +5,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "bun:test";
 import { AREAS } from "../../src/loader/areas.ts";
-import { openAddressBook } from "../../src/loader/address-book.ts";
-import { buildHome, pickListings } from "../../src/loader/profile.ts";
+import { isInside, isLowRisk } from "../../src/loader/around/flood.ts";
+import { isQuiet } from "../../src/loader/around/maps.ts";
+import { pickListings } from "../../src/loader/listings.ts";
+import { buildHome } from "../../src/loader/profile.ts";
 import { fetchPage, isLastPage, Listing, savedPages } from "../../src/loader/rentcast.ts";
-import { isInside, isLowRisk } from "../../src/loader/flood.ts";
-import { isQuiet } from "../../src/loader/maps.ts";
 import { openStore, readHomes, replaceHomes } from "../../src/store.ts";
 
 const tempDir = () => mkdtempSync(join(tmpdir(), "dream-house-"));
@@ -158,23 +158,4 @@ test("a failed save keeps the old homes", () => {
   replaceHomes(db, [home]);
   assert.throws(() => replaceHomes(db, [{ ...home, id: "new" }, { ...home, id: "bad", price: -1 }]));
   assert.deepEqual(readHomes(db), [home]);
-});
-
-test("the address book downloads once, and starts over after a half download", async () => {
-  const book = openAddressBook(tempDir());
-  let downloads = 0;
-  const source = (fails: boolean) => ({
-    name: "County",
-    async *addresses() {
-      downloads++;
-      yield [{ id: "1", keys: ["12|OAKST", "14|OAKST"], zip: "60601" }];
-      if (fails) throw new Error("cut off");
-    },
-    facts: async () => new Map(),
-  });
-  await assert.rejects(book.fill(source(true)), /cut off/);
-  await book.fill(source(false));
-  await book.fill(source(false));
-  assert.equal(downloads, 2);
-  assert.deepEqual(book.at(source(false), ["12|OAKST"]), [{ id: "1", zip: "60601" }]);
 });

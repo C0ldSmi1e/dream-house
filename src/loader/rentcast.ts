@@ -6,12 +6,12 @@ import { z } from "zod";
 import type { Deal } from "../core/types.ts";
 import type { Area } from "./areas.ts";
 
-export const PAGE_SIZE = 500;
+const PAGE_SIZE = 500;
 /** RentCast calls everything "active" until it notices otherwise, so we only trust what it saw lately. */
 export const FRESH_DAYS = 7;
-/** Hard stops. 50 calls are free, and extra ones cost money. A load leaves some calls for live searches. */
+/** A load stops here. 50 calls are free, and this leaves some for live searches. */
 const LOAD_LIMIT = 38;
-export const LIVE_LIMIT = 45;
+/** How long the saved answer for one place is reused */
 const LIVE_DAYS = 30;
 /** A dropped connection is worth another try. A slow or refused call is not. */
 const TRIES = 3;
@@ -71,7 +71,7 @@ export async function fetchPage(area: Area, deal: Deal, n: number, load: string,
 }
 
 /** The newest listings in one US city ("Austin, TX") or ZIP, in one call at most. Saved for a month. */
-export async function fetchPlace(place: string, deal: Deal, options: Options & { liveLimit?: number }): Promise<ListingPage | null> {
+export async function fetchPlace(place: string, deal: Deal, options: Options & { liveLimit: number }): Promise<ListingPage | null> {
   const where = parsePlace(place);
   if (!where) return null;
   const name = "zipCode" in where ? where.zipCode : `${where.city}, ${where.state}`;
@@ -83,7 +83,7 @@ export async function fetchPlace(place: string, deal: Deal, options: Options & {
   }
   // Someone is waiting, so it gives up sooner and never tries twice.
   return fetchListings(
-    { deal, where, place: name, offset: 0, file }, { ...options, limit: options.liveLimit ?? LIVE_LIMIT, tries: 1, timeout: 45_000 });
+    { deal, where, place: name, offset: 0, file }, { ...options, limit: options.liveLimit, tries: 1, timeout: 45_000 });
 }
 
 /** RentCast only finds a city spelled with capitals. */
@@ -173,6 +173,8 @@ export const isFresh = (lastSeen: string, asOf: string) =>
 
 /** Counts before calling, so a call that never answers still counts. 31 days covers any billing month. */
 function countCall(db: Database, query: string, limit: number): number {
+  db.exec(`CREATE TABLE IF NOT EXISTS rentcast_calls (
+    id INTEGER PRIMARY KEY, at TEXT NOT NULL, query TEXT NOT NULL, results INTEGER, file TEXT)`);
   const now = Date.now();
   const since = new Date(now - 31 * 86_400_000).toISOString();
   const { used } = db.prepare("SELECT count(*) AS used FROM rentcast_calls WHERE at > ?").get(since) as { used: number };

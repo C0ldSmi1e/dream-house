@@ -1,8 +1,6 @@
-import { FEATURES, type Fact, type Feature, type Home, HOME_TYPES } from "./core/types.ts";
+import { FEATURES, type Fact, type Feature, type Home, HOME_TYPES } from "../../src/core/types.ts";
 
-// Made-up homes for trying the tools inside ChatGPT. The real product searches real homes.
-
-export const TEST_NOTE = "These homes are made up, for testing.";
+// Made-up homes, for tests only.
 
 const AS_OF = "2026-12-31";
 const STREETS = ["Sample St", "Example Ave", "Placeholder Ln", "Mockup Rd", "Test Ct"];
@@ -26,8 +24,8 @@ const NEARBY = {
   near_park: "Park", near_train: "Train", near_cafe: "Cafe", near_grocery: "Grocery",
 } satisfies Partial<Record<Feature, string>>;
 
-/** The same homes every time, so an ID from an earlier chat still works. */
-export function makeTestHomes(perCity = 60): Home[] {
+/** The same homes every time. */
+export function makeUpHomes(perCity = 60): Home[] {
   const random = seededRandom(7);
   const chance = (p: number) => random() < p;
   const between = (min: number, max: number) => min + Math.floor(random() * (max - min + 1));

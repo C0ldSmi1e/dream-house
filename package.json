@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "bun build src/ui/index.html --compile --target=browser --production --outdir=dist",
-    "dev": "bun run build && LOG_CALLS=1 bun --watch src/server.ts",
+    "dev": "bun run build && bun --watch src/server.ts",
     "start": "bun src/server.ts",
     "check": "tsc"
   },

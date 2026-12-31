@@ -1,9 +1,16 @@
 // All addresses here are made up, in the formats the real sources use.
 import assert from "node:assert/strict";
+import { Database } from "bun:sqlite";
 import { spyOn, test } from "bun:test";
-import { addressKeys } from "../../src/loader/address.ts";
-import { pickRecord, rebuiltSince } from "../../src/loader/match.ts";
-import { cookCounty, sfAddress } from "../../src/loader/records.ts";
+import type { Offer } from "../../src/loader/listings.ts";
+import { addressKeys } from "../../src/loader/records/address.ts";
+import { cookCounty } from "../../src/loader/records/cook-county.ts";
+import { findRecords } from "../../src/loader/records/find-records.ts";
+import { pickRecord } from "../../src/loader/records/match.ts";
+import { sfAddress } from "../../src/loader/records/san-francisco.ts";
+import type { Facts, RecordSource } from "../../src/loader/records/source.ts";
+
+spyOn(console, "log").mockImplementation(() => {});
 
 const same = (a: string, b: string) => assert.deepEqual(addressKeys(a).sort(), addressKeys(b).sort(), `${a} = ${b}`);
 
@@ -37,25 +44,53 @@ test("San Francisco's fixed columns become normal addresses", () => {
   assert.deepEqual(addressKeys(sfAddress("0000 0000 OAK                 ST0000")), []);
 });
 
+const facts = (yearBuilt: number | null = null): Facts =>
+  ({ year: "2026", yearBuilt, size: null, beds: null, lot: null, features: {} });
+
 test("a match needs exactly one possible home", () => {
   const here = [{ id: "house", zip: "60601" }, { id: "side lot", zip: "60601" }];
-  const match = (zip: string, homes: string[], candidates: { id: string; zip: string | null }[] = here, rebuilt = false) =>
-    pickRecord(candidates, zip, (id) => homes.includes(id), () => rebuilt);
+  const known = new Map([["house", facts()]]);
+  const match = (zipCode: string, candidates: { id: string; zip: string | null }[], records = known) =>
+    pickRecord(candidates, { zipCode }, records);
 
-  assert.deepEqual(match("60601", ["house"]), { status: "matched", id: "house" });
-  assert.deepEqual(match("60601", ["house", "side lot"]), { status: "several records" });
-  assert.deepEqual(match("60601", []), { status: "no home facts" });
-  assert.deepEqual(match("60699", ["house"]), { status: "wrong ZIP" });
-  assert.deepEqual(match("60601", ["house"], []), { status: "no address" });
-  assert.deepEqual(match("60601", ["house"], here, true), { status: "rebuilt since" });
-  assert.deepEqual(match("60601", ["no zip"], [{ id: "no zip", zip: null }]), { status: "matched", id: "no zip" });
+  assert.equal(match("60601", here), known.get("house"));
+  assert.equal(match("60601", here, new Map([["house", facts()], ["side lot", facts()]])), null, "either could be it");
+  assert.equal(match("60601", here, new Map()), null);
+  assert.equal(match("60699", here), null, "wrong ZIP");
+  assert.equal(match("60601", []), null);
+  assert.equal(match("60601", [{ id: "house", zip: null }]), known.get("house"));
 });
 
 test("a record much older than the listing describes a building that is gone", () => {
-  assert.equal(rebuiltSince(2026, 1888), true);
-  assert.equal(rebuiltSince(1919, 1918), false);
-  assert.equal(rebuiltSince(1888, 2026), false);
-  assert.equal(rebuiltSince(undefined, 1888), false);
+  const matches = (listed: number | undefined, recorded: number) =>
+    !!pickRecord([{ id: "1", zip: null }], { zipCode: "60601", yearBuilt: listed }, new Map([["1", facts(recorded)]]));
+  assert.equal(matches(2026, 1888), false);
+  assert.equal(matches(1919, 1918), true);
+  assert.equal(matches(1888, 2026), true);
+  assert.equal(matches(undefined, 1888), true);
+});
+
+test("homes get the facts of the record at their address, downloaded once", async () => {
+  let downloads = 0;
+  const source = (fails: boolean): RecordSource => ({
+    name: "County", state: "IL", county: "Cook",
+    async *addresses() {
+      downloads++;
+      yield [{ id: "1", keys: ["12|OAKST", "14|OAKST"], zip: "60601" }];
+      if (fails) throw new Error("cut off");
+    },
+    facts: async (ids) => new Map(ids.map((id) => [id, facts(1950)])),
+  });
+  const offer = (addressLine1: string, county = "Cook") =>
+    ({ deal: "buy", area: "Chicago area", listing: { addressLine1, county, state: "IL", zipCode: "60601" } }) as Offer;
+  const [oak, elm, elsewhere] = [offer("12 Oak Street"), offer("12 Elm St"), offer("12 Oak St", "Lake")];
+  const db = new Database();
+  const find = (fails: boolean) => findRecords(db, [oak, elm, elsewhere], [source(fails)]);
+
+  await assert.rejects(find(true), /cut off/);
+  assert.deepEqual([...await find(false)], [[oak, { source: "County", facts: facts(1950) }]]);
+  await find(false);
+  assert.equal(downloads, 2, "a half download starts over, a full one is kept");
 });
 
 test("Cook County facts use the newest year and combine buildings", async () => {
@@ -70,7 +105,7 @@ test("Cook County facts use the newest year and combine buildings", async () => 
           ],
     );
   const spy = spyOn(globalThis, "fetch").mockImplementation(fakeFetch as typeof fetch);
-  const facts = await cookCounty().facts(["1", "2"]).finally(() => spy.mockRestore());
+  const facts = await cookCounty.facts(["1", "2"]).finally(() => spy.mockRestore());
   assert.equal(facts.has("2"), false, "parking spaces are not homes");
   const home = facts.get("1")!;
   assert.equal(home.year, "2026");

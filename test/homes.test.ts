@@ -7,11 +7,11 @@ import { spyOn, test } from "bun:test";
 import type { Feature } from "../src/core/types.ts";
 import { searchHomes } from "../src/core/search.ts";
 import { liveHomes } from "../src/homes.ts";
-import { circleAround, type FindAround } from "../src/loader/around.ts";
-import type { Offer } from "../src/loader/profile.ts";
+import { type AroundSource, circleAround } from "../src/loader/around/find-around.ts";
+import type { Offer } from "../src/loader/listings.ts";
 import { parsePlace } from "../src/loader/rentcast.ts";
 import { openStore, replaceHomes } from "../src/store.ts";
-import { makeTestHomes } from "../src/test-homes.ts";
+import { makeUpHomes } from "./fixtures/made-up-homes.ts";
 
 spyOn(console, "error").mockImplementation(() => {});
 spyOn(console, "log").mockImplementation(() => {});
@@ -20,16 +20,16 @@ const facts = (offers: Offer[], lowFloodRisk: boolean | null) => new Map(offers.
   nearby: [{ what: "Park", minutesWalk: 4 }], footprint: 1_000, quietStreet: true, lowFloodRisk,
   release: "2026-12-16.0", checkedOn: "2026-12-31",
 }]));
-const mapped: FindAround = async function* (_db, offers) {
+const mapped: AroundSource["find"] = async function* (_db, offers) {
   yield facts(offers, null);
   yield facts(offers, true);
 };
 
 /** RentCast with 3 listings in any place, except where it fails. */
-function setup(findAround: FindAround = async function* () {}, liveLimit?: number) {
+function setup(find: AroundSource["find"] = async function* () {}, liveLimit = 45) {
   const dataDir = mkdtempSync(join(tmpdir(), "dream-house-"));
   const db = openStore(dataDir);
-  replaceHomes(db, makeTestHomes(6));
+  replaceHomes(db, makeUpHomes(6));
   const asked: string[] = [];
   const fake = async (url: string) => {
     const query = new URL(url).searchParams;
@@ -43,7 +43,7 @@ function setup(findAround: FindAround = async function* () {}, liveLimit?: numbe
       latitude: 30.27, longitude: -97.74,
     })));
   };
-  const start = () => liveHomes({ db, dataDir, key: "test", findAround, liveLimit, fetch: fake as unknown as typeof fetch });
+  const start = () => liveHomes({ db, dataDir, key: "test", maps: { prepare: async () => {}, find }, liveLimit, fetch: fake as unknown as typeof fetch });
   return { db, asked, start, homes: start() };
 }
 

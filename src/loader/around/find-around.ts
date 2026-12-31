@@ -1,17 +1,25 @@
 /** What is around each home: free map and flood facts, for anywhere in the US. */
 import type { Database } from "bun:sqlite";
-import { milesBetween, type Circle } from "./areas.ts";
+import { type Circle, milesBetween, type Point } from "../geo.ts";
+import type { Offer } from "../listings.ts";
 import { fillFlood, floodAt } from "./flood.ts";
-import { mapFacts, prepareMaps, type Point } from "./maps.ts";
-import type { Around, Offer } from "./profile.ts";
+import { mapFacts, prepareMaps, type Surroundings } from "./maps.ts";
 
-type Found = Map<Offer, Around>;
-/** Gives the map facts first, then the same with flood facts, because FEMA is slower and fails more often. */
-export type FindAround = (db: Database, offers: Offer[], circle: Circle) => AsyncIterable<Found>;
+export type Around = Surroundings & { release: string; lowFloodRisk: boolean | null; checkedOn: string };
+export type Found = Map<Offer, Around>;
+export type AroundSource = {
+  /** Slow the first time. `find` does it too if needed. */
+  prepare: (db: Database) => Promise<unknown>;
+  /** Gives the map facts first, then the same with flood facts, because FEMA is slower and fails more often. */
+  find: (db: Database, offers: Offer[], circle: Circle) => AsyncIterable<Found>;
+};
 
 const FLOOD_RETRY_MS = 60_000;
 
-export const findAround: FindAround = async function* (db, offers, circle) {
+/** Overture Maps and FEMA. Saves what it downloads in `db`. */
+export const publicMaps: AroundSource = { prepare: prepareMaps, find: findAround };
+
+async function* findAround(db: Database, offers: Offer[], circle: Circle): AsyncGenerator<Found> {
   const homes = offers.flatMap((offer) => {
     const point = pointOf(offer);
     return point && milesBetween(circle, point) <= circle.miles ? [{ offer, point }] : [];
@@ -21,10 +29,10 @@ export const findAround: FindAround = async function* (db, offers, circle) {
   const release = await prepareMaps(db);
   const flood = fillFlood(db, points);
   flood.catch(() => {}); // Reported below, unless the maps fail first
-  const maps = await mapFacts(db, circle, points, release);
+  const factsAt = await mapFacts(db, circle, points, release);
   const checkedOn = new Date().toISOString().slice(0, 10);
   const found = (): Found => new Map(homes.flatMap(({ offer, point }): [Offer, Around][] => {
-    const facts = maps.at(point);
+    const facts = factsAt(point);
     return facts ? [[offer, { ...facts, release, lowFloodRisk: floodAt(db, point), checkedOn }]] : [];
   }));
 
@@ -36,7 +44,7 @@ export const findAround: FindAround = async function* (db, offers, circle) {
     await fillFlood(db, points);
     yield found();
   }
-};
+}
 
 /** A circle around one city's homes. A home with a wrong location can't stretch it past 25 miles. */
 export function circleAround(offers: Offer[]): Circle | null {

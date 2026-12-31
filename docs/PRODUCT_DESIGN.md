@@ -4,7 +4,7 @@ A ChatGPT plugin that helps people find real US homes, to rent or buy, by reacti
 
 > You don't have to know your dream house. You'll know it when you see it.
 
-- **Stage:** built, and tested in ChatGPT on a computer. Last updated 2026-12-31.
+- **Stage:** live on Daniel's server, and tested in ChatGPT on a computer. Not yet tried on a phone. Last updated 2026-12-31.
 - **Demo:** [clickable mockup](https://claude.ai/artifact/BzyGDVLt62GXFi56dUC4st). Its homes are made up. It shows the feel, not the data.
 - **How we build it:** [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md).
 - **How to read this:** sections 1 to 6 are decided. Section 7 is untested or open, so don't treat it as fact.
@@ -17,10 +17,10 @@ A ChatGPT plugin that helps people find real US homes, to rent or buy, by reacti
 
 ## 2. User flow
 
-1. **Start:** choose rent or buy, place and budget. Each can be skipped. "Anywhere" compares places first.
+1. **Start:** choose rent or buy. Place and budget are optional. "Anywhere" means the Bay Area and Chicago area.
 2. **Pick:** tap between two homes or two features. "Both" and "Neither" are also answers.
-3. **Rank:** taps build a ranked list of preferences. The user can reorder it or mark an item as a **Must**.
-4. **Results:** real homes sorted by % match. Each has **More like this**.
+3. **Rank:** after every 6 taps, the user sees a ranked list of what matters to them. They can reorder it, mark an item as a **Must**, add features, or set beds and baths.
+4. **Results:** real homes sorted by % match, with the best cities to compare. **Details** shows everything about a home, and has **More like this**.
 5. **No exact match:** show the closest homes, never an empty page.
 
 People who know what they want can type it at any point.
@@ -31,7 +31,7 @@ People who know what they want can type it at any point.
 - **Cards show good features only.** Details shows everything, including weak points and unknowns.
 - **Tap, don't type.** Beds and baths are 1+ to 4+ buttons. Budget is a slider.
 - **Describe the home, not the user.** Don't assume they are buying, and don't give advice.
-- **Never ask about kids**, because fair housing rules make this sensitive. If someone types "2 kids", offer options such as 3+ beds or a nearby park and let them choose.
+- **Never ask about kids or family**, because fair housing rules make this sensitive.
 - **Criteria adapt.** Offer only features that homes in the area have.
 - **Be honest.** Label example photos as examples. If we can't check a wish, such as a sunny kitchen, say so.
 
@@ -39,14 +39,14 @@ People who know what they want can type it at any point.
 
 | Need | Source | Limits |
 |---|---|---|
-| Homes for sale and for rent | [RentCast](https://developers.rentcast.io/reference/property-listings-schema) | 50 free calls a month. No photos, descriptions or features such as a garage |
+| Homes for sale and for rent, anywhere in the US | [RentCast](https://developers.rentcast.io/reference/property-listings-schema) | 50 free calls a month, so only a few new places fit each month. No photos, descriptions or features such as a garage |
 | Features, such as an enclosed porch, garage or basement | Free public records | Good in the Chicago area, thin in the Bay Area |
 | Home fronts | [Google Street View](https://developers.google.com/maps/documentation/streetview/policies) | Load live, don't store. May be old or missing |
 | Lots from above | Google satellite, or [USDA aerial photos](https://imagery.geoplatform.gov/iipp/rest/services/NAIP/NAIP_plus/ImageServer) without a key or past the daily cap | Never mix the two on one screen: [Google's terms](https://cloud.google.com/maps-platform/terms) (3.2.3e) |
 | Feature examples, such as a garage | [Unsplash](https://unsplash.com/license) photos, built into the screen | Never shown as a specific home |
 | Shops, parks and flood risk | Overture Maps and FEMA | FEMA usage limits not checked |
 
-- **Results must be real homes.** Made-up homes are only for the mockup.
+- **Results must be real homes.** Made-up homes are only for the mockup and automated tests.
 - **Unknown is not "no".** Every fact is `yes`, `no` or `unknown`. A blank HOA fee does not mean there is no HOA.
 - **No scraped listing photos.** [OpenAI's guidelines](https://developers.openai.com/plugins/plugin-guidelines.md) ban unauthorized scraping.
 
@@ -54,7 +54,7 @@ People who know what they want can type it at any point.
 
 1. **Prepare:** merge listings, records and map data into one profile per home, in a normal database.
 2. **Understand:** ChatGPT turns typed wishes into criteria.
-3. **Filter:** only place, rent or buy, size, budget and Musts remove homes.
+3. **Filter:** only place, rent or buy, budget, beds, baths and Musts remove homes.
 4. **Rank:** everything else affects the % match.
 5. **Learn:** each tap changes the preference weights with simple math. The next pair tests what we are least sure about.
 
@@ -73,9 +73,7 @@ People who know what they want can type it at any point.
 | Question | What we know | Next step |
 |---|---|---|
 | How complete are real records? | [Checked with 1,000 listings](SYSTEM_DESIGN.md#7-first-test-do-addresses-match): 92% of Chicago houses and 74% of San Francisco houses match a record. Chicago houses have the features, condos don't | Show `unknown` for the rest |
-| Can we support front porch, deck, basement and mature trees? | Cook County lists basements and enclosed porches only. No field for open porches, deck or trees | Don't ask about them in areas without data |
+| Can we support open porches, decks and mature trees? | No. Our sources don't list them. Basements and enclosed porches work around Chicago | Look for a source |
 | Can we show interiors? | No source we can use yet | Launch without them, and say so |
-| Does the ranking learn fast enough? | In simulations, the favorite feature reached the top 3 in 55% of runs after 12 taps | Improve it, then try it with real people. Keep manual reordering |
-| Which places does "Anywhere" compare? | The Bay Area and Chicago area, prepared ahead of time | Add more if the call budget allows |
-
-**Next:** put it on the server ([DEPLOY.md](DEPLOY.md)) and try it on a phone.
+| Does the ranking learn fast enough? | Partly. In a [simulation](SYSTEM_DESIGN.md#5-matching-and-learning), the favorite feature was in the top 3 for 69% of made-up users after 12 taps | Try it with real people. Keep manual reordering |
+| Does it work well on a phone? | Not tried | Try it |
