@@ -1,11 +1,11 @@
-/** County addresses, saved in their own SQLite file. Downloading them takes minutes, so we do it once a tax year. */
+/** County addresses, saved apart from the homes, in data/records.db. Downloading them takes minutes, so we do it once a tax year. */
 import { Database } from "bun:sqlite";
 import { join } from "node:path";
 import type { Candidate } from "./match.ts";
 import type { RecordSource } from "./records.ts";
 
 export function openAddressBook(dataDir: string) {
-  const db = new Database(join(dataDir, "addresses.db"));
+  const db = new Database(join(dataDir, "records.db"));
   db.exec(`
     CREATE TABLE IF NOT EXISTS sources (name TEXT PRIMARY KEY, savedAt TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS addresses (source TEXT NOT NULL, key TEXT NOT NULL, id TEXT NOT NULL, zip TEXT);
@@ -15,6 +15,7 @@ export function openAddressBook(dataDir: string) {
   const find = db.prepare("SELECT DISTINCT id, zip FROM addresses WHERE source = ? AND key = ?");
 
   return {
+    db,
     /** Downloads a source the first time. A download that stopped halfway starts over. */
     async fill(source: RecordSource) {
       if (db.prepare("SELECT 1 FROM sources WHERE name = ?").get(source.name)) return;

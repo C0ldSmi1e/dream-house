@@ -1,5 +1,5 @@
 /**
- * Builds the homes in the database from saved listings and free public records. Never calls RentCast.
+ * Builds the homes in the database from saved listings and free public data. Never calls RentCast.
  *
  *   bun src/loader/build-homes.ts
  */
@@ -7,9 +7,11 @@ import { DATA_DIR } from "../settings.ts";
 import { openStore, replaceHomes } from "../store.ts";
 import { openAddressBook } from "./address-book.ts";
 import { addressKeys } from "./address.ts";
-import { RECORDS } from "./areas.ts";
+import { AREAS, RECORDS } from "./areas.ts";
+import { fillFlood, floodAt } from "./flood.ts";
+import { latestRelease, mapFacts } from "./maps.ts";
 import { pickRecord, rebuiltSince } from "./match.ts";
-import { buildHome, pickListings, type Offer, type Record } from "./profile.ts";
+import { buildHome, pickListings, type Around, type Offer, type Record } from "./profile.ts";
 import { savedPages } from "./rentcast.ts";
 
 const { offers, skipped } = pickListings(savedPages(DATA_DIR));
@@ -40,6 +42,24 @@ for (const { state, county, source } of RECORDS) {
   console.log(`${source.name}: matched ${matched} of ${here.length}`);
 }
 
-const homes = offers.map((offer) => buildHome(offer, records.get(offer) ?? null));
+const around = new Map<Offer, Around>();
+const places = [...Map.groupBy(offers, (offer) => offer.area)].map(([name, here]) => ({
+  area: AREAS.find((area) => area.name === name)!,
+  homes: here.map((offer) => ({ offer, point: { lat: offer.listing.latitude!, lon: offer.listing.longitude! } })),
+}));
+const release = await latestRelease();
+const checkedOn = new Date().toISOString().slice(0, 10);
+for (const { area, homes } of places) {
+  const points = homes.map(({ point }) => point);
+  await fillFlood(book.db, points);
+  const maps = await mapFacts(area, points, release);
+  for (const { offer, point } of homes) {
+    const found = maps.at(point);
+    if (found) around.set(offer, { ...found, release, lowFloodRisk: floodAt(book.db, point), checkedOn });
+  }
+  console.log(`${area.name}: map facts for ${homes.length} homes`);
+}
+
+const homes = offers.map((offer) => buildHome(offer, records.get(offer) ?? null, around.get(offer) ?? null));
 replaceHomes(openStore(DATA_DIR), homes);
 console.log(`Saved ${homes.length} homes`);

@@ -8,6 +8,8 @@ import { AREAS } from "../../src/loader/areas.ts";
 import { openAddressBook } from "../../src/loader/address-book.ts";
 import { buildHome, pickListings } from "../../src/loader/profile.ts";
 import { fetchPage, isLastPage, Listing, savedPages } from "../../src/loader/rentcast.ts";
+import { isInside, isLowRisk } from "../../src/loader/flood.ts";
+import { isQuiet } from "../../src/loader/maps.ts";
 import { openStore, readHomes, replaceHomes } from "../../src/store.ts";
 
 const tempDir = () => mkdtempSync(join(tmpdir(), "dream-house-"));
@@ -73,9 +75,9 @@ test("only current, whole homes in the two areas are kept, once each", () => {
 });
 
 test("the listing comes first, records fill gaps, and the rest stays unknown", () => {
-  const facts = { year: "2026", yearBuilt: 1920, size: 1800, beds: 4, features: { garage: true, basement: null } };
+  const facts = { year: "2026", yearBuilt: 1920, size: 1800, beds: 4, lot: 6000, features: { garage: true, basement: null } };
   const home = buildHome(
-    { deal: "buy", area: "Chicago area", listing: listing({ bedrooms: 3 }) }, { source: "County", facts });
+    { deal: "buy", area: "Chicago area", listing: listing({ bedrooms: 3 }) }, { source: "County", facts }, null);
   assert.deepEqual([home.beds, home.sqft, home.yearBuilt, home.baths], [3, 1800, 1920, null]);
   assert.deepEqual(home.facts.garage, { value: "yes", source: "County", asOf: "2026" });
   assert.deepEqual(home.facts.older_home, { value: "yes", source: "County", asOf: "2026" });
@@ -83,9 +85,47 @@ test("the listing comes first, records fill gaps, and the rest stays unknown", (
   assert.equal(home.facts.no_hoa.value, "unknown", "a missing fee is not proof of no fee");
 });
 
+test("map facts: walks, yards and flood risk", () => {
+  const around = {
+    nearby: [{ what: "Park", minutesWalk: 10 }, { what: "Cafe", minutesWalk: 11 }],
+    footprint: 1_000, quietStreet: null, release: "2026-12-16.0", lowFloodRisk: true, checkedOn: "2026-12-31",
+  };
+  const build = (rest: Partial<Listing>) =>
+    buildHome({ deal: "buy", area: "Chicago area", listing: listing(rest) }, null, around).facts;
+  const house = build({ lotSize: 5_000 });
+  assert.deepEqual(
+    [house.near_park.value, house.near_cafe.value, house.near_train.value, house.quiet_street.value, house.big_yard.value],
+    ["yes", "no", "no", "unknown", "yes"]);
+  assert.deepEqual(house.low_flood_risk, { value: "yes", source: "FEMA", asOf: "2026-12-31" });
+  assert.equal(build({ lotSize: 4_000 }).big_yard.value, "no");
+  assert.equal(build({ lotSize: 5_000, addressLine2: "Apt 2" }).big_yard.value, "unknown", "the lot is shared");
+});
+
+test("a quiet street is small and away from busy roads", () => {
+  assert.equal(isQuiet("residential", null, null), true);
+  assert.equal(isQuiet("residential", 40, null), false);
+  assert.equal(isQuiet("residential", 150, 150), false);
+  assert.equal(isQuiet(null, null, null), null);
+});
+
+test("flood zones: only FEMA's lowest category is low, and holes don't count", () => {
+  const zone = (FLD_ZONE: string, ZONE_SUBTY: string | null) => ({ attributes: { FLD_ZONE, ZONE_SUBTY }, geometry: { rings: [] } });
+  assert.equal(isLowRisk(zone("X", "AREA OF MINIMAL FLOOD HAZARD")), true);
+  assert.equal(isLowRisk(zone("X", "0.2 PCT ANNUAL CHANCE FLOOD HAZARD")), false);
+  assert.equal(isLowRisk(zone("AE", null)), false);
+  assert.equal(isLowRisk(zone("D", null)), null);
+  assert.equal(isLowRisk(undefined), null);
+
+  const square = (from: number, to: number): [number, number][] => [[from, from], [to, from], [to, to], [from, to], [from, from]];
+  const rings = [square(0, 10), square(4, 6)];
+  assert.equal(isInside({ lat: 2, lon: 2 }, rings), true);
+  assert.equal(isInside({ lat: 5, lon: 5 }, rings), false);
+  assert.equal(isInside({ lat: 12, lon: 2 }, rings), false);
+});
+
 test("zero beds is a studio only in a unit, and a unit is not a house", () => {
   const build = (rest: Partial<Listing>) =>
-    buildHome({ deal: "rent", area: "Chicago area", listing: listing({ bedrooms: 0, ...rest }) }, null);
+    buildHome({ deal: "rent", area: "Chicago area", listing: listing({ bedrooms: 0, ...rest }) }, null, null);
   assert.deepEqual([build({}).beds, build({}).type], [null, "House"]);
   const unit = build({ addressLine2: "Apt 2" });
   assert.deepEqual([unit.beds, unit.type, unit.address], [0, null, "12 Oak St, Apt 2"]);
@@ -93,7 +133,7 @@ test("zero beds is a studio only in a unit, and a unit is not a house", () => {
 
 test("a failed save keeps the old homes", () => {
   const db = openStore(tempDir());
-  const home = buildHome({ deal: "buy", area: "Chicago area", listing: listing() }, null);
+  const home = buildHome({ deal: "buy", area: "Chicago area", listing: listing() }, null, null);
   replaceHomes(db, [home]);
   assert.throws(() => replaceHomes(db, [{ ...home, id: "new" }, { ...home, id: "bad", price: -1 }]));
   assert.deepEqual(readHomes(db), [home]);

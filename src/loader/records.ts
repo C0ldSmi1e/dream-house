@@ -10,6 +10,8 @@ export type Facts = {
   yearBuilt: number | null;
   size: number | null;
   beds: number | null;
+  /** Land, in square feet */
+  lot: number | null;
   /** true = yes, false = no, null = unknown */
   features: Partial<Record<Feature, boolean | null>>;
 };
@@ -30,7 +32,7 @@ const YearCount = z.object({ year: z.coerce.number(), rows: z.coerce.number() })
 const CookAddress = z.object({ row_id: z.string(), pin: z.string(), prop_address_full: text, prop_address_zipcode_1: text });
 const CookHouse = z.object({
   pin: z.string(), year: z.coerce.string(), char_yrblt: text, char_bldg_sf: text, char_beds: text, char_porch: text,
-  char_gar1_size: text, char_bsmt: text, char_frpl: text, char_air: text, char_type_resd: text,
+  char_gar1_size: text, char_bsmt: text, char_frpl: text, char_air: text, char_type_resd: text, char_land_sf: text,
 });
 const CookCondo = z.object({
   pin: z.string(), year: z.coerce.string(), char_yrblt: text, char_unit_sf: text, char_bedrooms: text,
@@ -39,7 +41,7 @@ const CookCondo = z.object({
 const SfAddress = z.object({ row_id: z.string(), parcel_number: z.string(), property_location: text });
 const SfHome = z.object({
   parcel_number: z.string(), closed_roll_year: z.coerce.string(), year_property_built: text, property_area: text,
-  number_of_bedrooms: text, number_of_stories: text, basement_area: text,
+  number_of_bedrooms: text, number_of_stories: text, basement_area: text, lot_area: text,
 });
 
 export function cookCounty(): RecordSource {
@@ -122,6 +124,7 @@ export function cookHouseFacts(row: z.infer<typeof CookHouse>): Facts {
     yearBuilt: positive(row.char_yrblt),
     size: positive(row.char_bldg_sf),
     beds: positive(row.char_beds),
+    lot: positive(row.char_land_sf),
     features: {
       // "None" can still mean an open porch.
       enclosed_porch: oneOf(row.char_porch, ["Frame Enclosed", "Masonry Enclosed"], ["None"]),
@@ -141,6 +144,7 @@ export function cookCondoFacts(row: z.infer<typeof CookCondo>): Facts | null {
     yearBuilt: positive(row.char_yrblt),
     size: positive(row.char_unit_sf),
     beds: positive(row.char_bedrooms),
+    lot: null,
     features: {},
   };
 }
@@ -152,6 +156,7 @@ export function sfFacts(row: z.infer<typeof SfHome>): Facts {
     yearBuilt: positive(row.year_property_built),
     size: positive(row.property_area),
     beds: positive(row.number_of_bedrooms),
+    lot: positive(row.lot_area),
     features: {
       single_story: stories === null ? null : stories === 1,
       // Zero could mean "no basement" or "not recorded".
