@@ -1,7 +1,7 @@
 import { Check, CircleHelp, X } from "lucide-react";
 import type { Fact, Feature, Home, HomeSummary, PartialCriteria } from "../core/types.ts";
-import { LABELS, Tiles } from "./features.tsx";
-import { goodFirst, wanted } from "./format.ts";
+import { LABELS, Tiles, WEAK } from "./features.tsx";
+import { day, goodFirst, wanted } from "./format.ts";
 import { Credit, HomePictures, type Pictures } from "./home-pictures.tsx";
 
 type Props = {
@@ -12,6 +12,8 @@ type Props = {
   busy: boolean;
   close: () => void;
   alike: () => void;
+  /** Missing when ChatGPT can't open links */
+  lookUp?: () => void;
 };
 
 const MARKS: Record<Fact["value"], [says: string, icon: typeof Check]> = {
@@ -19,12 +21,12 @@ const MARKS: Record<Fact["value"], [says: string, icon: typeof Check]> = {
 };
 
 /** Everything we know, weak points and unknowns included. */
-export function Details({ home, summary, pictures, criteria, busy, close, alike }: Props) {
+export function Details({ home, summary, pictures, criteria, busy, close, alike, lookUp }: Props) {
   const asked = wanted(criteria);
   const others = (value: Fact["value"]) =>
     (Object.keys(home.facts) as Feature[]).filter((f) => home.facts[f].value === value && !asked.includes(f));
-  const names = (features: Feature[]) => features.map((f) => LABELS[f]).join(" · ");
-  const [weak, unknown] = [others("no"), others("unknown")];
+  const weak = others("no").flatMap((f) => WEAK[f] ?? []);
+  const unknown = others("unknown").filter((f) => WEAK[f]).map((f) => (f === "no_hoa" ? "HOA" : LABELS[f]));
   const front = typeof pictures === "object" && pictures.homes.find((p) => p.id === home.id)?.frontDate;
   const stats = [
     [`$${home.price.toLocaleString("en-US")}`, home.deal === "rent" ? "a month" : "price"],
@@ -44,7 +46,10 @@ export function Details({ home, summary, pictures, criteria, busy, close, alike 
           <dl className="stats">
             {stats.map(([value, name]) => <div key={name}><dd>{value ?? "Unknown"}</dd><dt>{name}</dt></div>)}
           </dl>
-          <button className="main" disabled={busy} onClick={alike}>More like this</button>
+          <div className="row">
+            <button className="main" disabled={busy} onClick={alike}>More like this</button>
+            {lookUp && <button onClick={lookUp}>Look it up</button>}
+          </div>
         </div>
         <div>
           {!!asked.length && (
@@ -62,10 +67,10 @@ export function Details({ home, summary, pictures, criteria, busy, close, alike 
           {!!home.nearby.length && (
             <><h3>Walk to</h3><p>{home.nearby.map((n) => `${n.what} ${n.minutesWalk} min`).join(" · ")}</p></>
           )}
-          {!!weak.length && <><h3>Doesn't have</h3><p>{names(weak)}</p></>}
-          {!!unknown.length && <><h3>Not on record</h3><p>{names(unknown)}</p></>}
+          {!!weak.length && <><h3>Weak points</h3><p>{weak.join(" · ")}</p></>}
+          {!!unknown.length && <><h3>Not on record</h3><p>{unknown.join(" · ")}</p></>}
           <p className="quiet">
-            {[home.listingOffice ?? "Listing office unknown", home.listedOn && `Listed ${home.listedOn}`, `Seen ${home.asOf}`]
+            {[home.listingOffice ?? "Listing office unknown", home.listedOn && `Listed ${day(home.listedOn)}`, `Last seen ${day(home.asOf)}`]
               .filter(Boolean).join(" · ")}
           </p>
           <Credit pictures={pictures} />

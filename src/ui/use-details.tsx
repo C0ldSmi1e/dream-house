@@ -37,11 +37,18 @@ export function useDetails({ app, criteria, pictures, running: { run, busy }, fo
     setOpen(undefined);
   });
 
+  /** We have no link to the listing, so search the web for the address. Made-up homes have nothing to find. */
+  const lookUp = ({ address, place, zip }: Home) => {
+    const query = new URLSearchParams({ q: `${address}, ${place} ${zip}` });
+    run(async () => { await app.openLink({ url: `https://www.google.com/search?${query}` }); });
+  };
+
   return {
     show,
     view: open && (
       <Details {...open} pictures={pictures} criteria={criteria} busy={busy}
-        close={() => setOpen(undefined)} alike={() => alike(open)} />
+        close={() => setOpen(undefined)} alike={() => alike(open)}
+        lookUp={app.getHostCapabilities()?.openLinks && open.home.location ? () => lookUp(open.home) : undefined} />
     ),
   };
 }

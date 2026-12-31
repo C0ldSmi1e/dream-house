@@ -8,7 +8,7 @@ import { openStore } from "./store.ts";
 import { makeTestHomes, TEST_NOTE } from "./test-homes.ts";
 import { createTools, type ToolCall } from "./tools.ts";
 
-const REAL_NOTE = "These are real listings, last seen on each home's asOf date. Some may be gone by now. Outside the Bay Area and Chicago area, we only know what the listing says.";
+const REAL_NOTE = "Real listings, but some may be gone by now. Outside the Bay Area and Chicago area, we only know what the listing says.";
 
 // Prepared areas are read once, so restart the server after a load.
 const real = liveHomes({ db: openStore(DATA_DIR), dataDir: DATA_DIR, key: settings.RENTCAST_API_KEY });

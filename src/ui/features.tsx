@@ -20,6 +20,14 @@ export const LABELS: Record<Feature, string> = {
   low_flood_risk: "Low flood risk",
 };
 
+/** How a missing feature reads as a weak point. Age is a taste, not a weakness. */
+export const WEAK: Partial<Record<Feature, string>> = {
+  enclosed_porch: "No enclosed porch", garage: "No garage", basement: "No basement", fireplace: "No fireplace",
+  central_air: "No central air", big_yard: "Small or no yard", single_story: "Has stairs", no_hoa: "HOA fee",
+  near_park: "No park nearby", near_train: "No train nearby", near_cafe: "No cafe nearby", near_grocery: "No grocery nearby",
+  quiet_street: "Busier street", low_flood_risk: "Higher flood risk",
+};
+
 /** Small pictures with one or two words. The ones the person asked for stand out. */
 export function Tiles({ features, asked = [] }: { features: Feature[]; asked?: Feature[] }) {
   return (

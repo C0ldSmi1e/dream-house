@@ -37,11 +37,11 @@ test("stops at the daily cap, even after a restart, and starts again the next da
 
   pictures = start();
   const over = await pictures(homes);
-  assert.equal(over.source, "USGS");
-  assert.ok(over.homes.every((h) => h.front === null && h.above!.startsWith("https://imagery.nationalmap.gov/")));
+  assert.equal(over.source, "USDA");
+  assert.ok(over.homes.every((h) => h.front === null && h.above!.startsWith("https://imagery.geoplatform.gov/")));
 
   at = new Date("2026-06-02T06:00:00Z"); // Still June 1 in California, where Google's day starts
-  assert.equal((await pictures(homes)).source, "USGS");
+  assert.equal((await pictures(homes)).source, "USDA");
   at = new Date("2026-06-02T08:00:00Z");
   assert.equal((await pictures(homes)).source, "Google Maps");
 });
@@ -56,10 +56,10 @@ test("shows no front when Street View has none, and doesn't count it", async () 
   ]);
 });
 
-test("uses USGS without a key or when Google refuses, and nothing without a location", async () => {
+test("uses USDA without a key or when Google refuses, and nothing without a location", async () => {
   const db = new Database();
-  assert.equal((await createPictures({ db })(homes)).source, "USGS");
-  assert.equal((await createPictures({ google, db, fetch: fakeGoogle({ status: "REQUEST_DENIED" }).fetch })(homes)).source, "USGS");
+  assert.equal((await createPictures({ db })(homes)).source, "USDA");
+  assert.equal((await createPictures({ google, db, fetch: fakeGoogle({ status: "REQUEST_DENIED" }).fetch })(homes)).source, "USDA");
   const nowhere = await createPictures({ google, db })(homes.map((h) => ({ ...h, location: null })));
   assert.ok(nowhere.homes.every((h) => h.front === null && h.above === null));
 });

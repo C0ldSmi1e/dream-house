@@ -53,7 +53,7 @@ flowchart TB
 | Nearby shops, cafes, parks and trains | [Overture Maps](https://docs.overturemaps.org/guides/places) | Free |
 | Flood zones | [FEMA flood map](https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServer/28), 50 homes per request, saved per home | Free |
 | Home fronts | [Google Street View](https://developers.google.com/maps/billing-and-pricing/pricing), loaded live and never stored | 10,000 a month free |
-| Lots from above | [Google satellite](https://developers.google.com/maps/documentation/maps-static), or USGS aerial photos past the cap | 10,000 a month free. USGS is free |
+| Lots from above | [Google satellite](https://developers.google.com/maps/documentation/maps-static), or USDA aerial photos past the cap | 10,000 a month free. USDA is free |
 
 **Two kinds of place**
 - **Prepared areas** (Bay Area and Chicago area): all sale listings, joined to public records and maps ahead of time.
@@ -116,7 +116,7 @@ Counts come from Realtor.com, at 500 per call: Bay Area 6,919 ([San Francisco-Oa
 - The key lives only in `.env`, and only on one machine at a time, because each machine counts its own calls. The count travels inside `dream-house.db`. The key never goes in git, chat or logs.
 - Every raw response is saved. Development and tests replay saved copies and never call RentCast.
 - One search can use at most 1 live call. It gives up after 45 seconds. Live searches stop at 45 calls, and then we say so and offer places already loaded.
-- Google: we count each picture before it loads and stop at 300 of each type a day, at most 9,300 a month. Google's own [daily quota](https://developers.google.com/maps/billing-and-pricing/manage-costs) is set to 300 too, with 0 unsigned requests. After that we show USGS aerial photos.
+- Google: we count each picture before it loads and stop at 300 of each type a day, at most 9,300 a month. Google's own [daily quota](https://developers.google.com/maps/billing-and-pricing/manage-costs) is set to 300 too, with 0 unsigned requests. After that we show USDA aerial photos.
 - Every Google picture URL is [signed](https://developers.google.com/maps/digital-signature) on our server. The key is visible in the URL, but is useless without the secret, which stays in `.env`.
 
 **Trade-off:** listings refresh monthly, so some will be gone. Every result shows its "as of" date. Refresh right before the demo.
@@ -146,7 +146,7 @@ Counts come from Realtor.com, at 500 per call: Bay Area 6,919 ([San Francisco-Oa
 | `show_homes` | ChatGPT | `homeIds` (1 to 8), `criteria` | Opens the screen with cards for those homes |
 | `get_homes` | ChatGPT, screen | `homeIds` (1 to 4) | Every fact with value, source and date, plus what is nearby and the listing office |
 | `next_pair` | Screen only | `criteria`, `picks` (all taps so far, up to 40) | The next pair, the updated `wants`, how many homes fit, and what the person can choose from |
-| `get_pictures` | Screen only | `homeIds` (1 to 8) | A street and an aerial picture of each home, all from Google or all from USGS |
+| `get_pictures` | Screen only | `homeIds` (1 to 8) | A street and an aerial picture of each home, all from Google or all from USDA |
 
 `search_homes` returns:
 
@@ -207,7 +207,7 @@ Someone who knows what they want skips the picking.
 1. **Filter** by place, buy or rent, budget, beds, baths and Musts. Homes where a Must, or the beds or baths asked for, is `unknown` stay, but rank last and say so.
 2. **Score** each want: yes = 1, unknown = 0.5, no = 0. Wants higher in the list weigh more. The % match is the weighted average, so missing data can't look like a perfect match. Equal homes come newest listed first. With no wants, there is no percentage.
 3. **Learn:** replay all taps from the start. Picking home A raises the features only A has and lowers those only B has. "Both" raises both, and "Neither" lowers both. Undo removes the last tap.
-4. **Ask next:** choose the pair that tests the features we are least sure about.
+4. **Ask next:** choose the pair that tests the features we are least sure about, with homes near the budget.
 5. **What the user set wins.** While picking, `criteria.wants` holds only what the user typed or placed by hand. `next_pair` keeps those first, in that order, and adds learned wants after them.
 6. **No exact match:** find the home that misses the fewest filters by the least, loosen only those, and show the closest homes first.
 

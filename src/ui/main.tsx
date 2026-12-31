@@ -40,7 +40,7 @@ function Screen() {
         : <Homes key={JSON.stringify(data)} app={app} start={{
             criteria: data.criteria, result: { total: data.homes.length, relaxed: [], homes: data.homes, byPlace: [] },
           }} />}
-      <footer className="quiet">Test version. These homes are made up.</footer>
+      <footer className="quiet">{data.note}</footer>
     </main>
   );
 }
