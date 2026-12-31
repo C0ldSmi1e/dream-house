@@ -7,7 +7,7 @@ How we build what [PRODUCT_DESIGN.md](PRODUCT_DESIGN.md) describes, for $0 a mon
 
 ## 1. Overview
 
-One Docker container on Daniel's server, with one SQLite file.
+One Docker container on Daniel's server, with one SQLite file. Cloudflare Tunnel puts it online with HTTPS and reaches it at `http://dream-house:3000`, so the server opens no port.
 
 **The main idea:** everything a person wants fits in one small object, called **criteria** (section 4). Typing and tapping both edit it, and every search takes the whole thing. The server remembers no users or searches.
 

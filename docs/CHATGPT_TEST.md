@@ -4,28 +4,35 @@ This answers the ChatGPT questions in [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md#8-unte
 
 ## 1. Put it online
 
-On the server:
+The app listens on port 3000 inside a container named `dream-house`. No port is opened on the server. Cloudflare Tunnel handles HTTPS.
 
-```sh
-git clone https://github.com/C0ldSmi1e/dream-house && cd dream-house
-docker compose up -d --build
-curl localhost:3000/health   # ok
-```
+1. Find the Docker network your cloudflared container is on:
+   ```sh
+   docker inspect <cloudflared container> --format '{{json .NetworkSettings.Networks}}'
+   ```
+   If it only shows `bridge`, container names don't work there. Run `docker network create cloudflared`, add that network to your cloudflared setup and restart it.
+2. Start the app:
+   ```sh
+   git clone https://github.com/C0ldSmi1e/dream-house && cd dream-house
+   echo "TUNNEL_NETWORK=<that network>" >> .env   # skip if it is called cloudflared
+   docker compose up -d --build
+   ```
+3. In the Cloudflare dashboard, add a hostname to your tunnel with the service `http://dream-house:3000`.
+4. Open `https://<your hostname>/health`. It should say `ok`.
 
-ChatGPT needs HTTPS, so point your domain at port 3000. With [Caddy](https://caddyserver.com/docs/quick-starts/reverse-proxy), which gets the certificate for you, the whole config is:
+**Cloudflare settings that can block ChatGPT**
+- **Cloudflare Access:** don't put a login on this hostname. ChatGPT can't pass it.
+- **[Bot Fight Mode](https://developers.cloudflare.com/bots/get-started/bot-fight-mode/):** keep it off. It may challenge API traffic, covers the whole domain, and WAF rules can't skip it.
+- **[AI crawler and agent policies](https://developers.cloudflare.com/bots/additional-configurations/block-ai-bots/):** leave Agent on Allow.
 
-```
-your-domain.com {
-    reverse_proxy localhost:3000
-}
-```
+If `/health` works in your browser but ChatGPT can't connect, look for blocked requests in Cloudflare under Security, then Analytics.
 
 The test has no login. Anyone with the link can call it, but it only holds made-up homes.
 
 ## 2. Connect ChatGPT
 
 1. Open [ChatGPT Plugins](https://chatgpt.com/plugins), then **+**, then **Add custom MCP server**.
-2. Name it Dream House and enter `https://your-domain.com/mcp`. Choose no authentication.
+2. Name it Dream House and enter `https://<your hostname>/mcp`. Choose no authentication.
 3. Accept the warning and select **Create as a plugin**.
 4. Start a new chat, type `@` and pick Dream House.
 
@@ -33,7 +40,7 @@ After every update of the server, open the plugin and select **Refresh**, then s
 
 ## 3. Try these
 
-On the server, watch what ChatGPT sends: `docker compose logs -f app`. Each line has the tool, its input and the server's time in ms. Leave personal details out of the chat, because these lines record what you type.
+On the server, watch what ChatGPT sends: `docker logs -f dream-house`. Each line has the tool, its input and the server's time in ms. Leave personal details out of the chat, because these lines record what you type.
 
 | Say or do | Look for |
 |---|---|
