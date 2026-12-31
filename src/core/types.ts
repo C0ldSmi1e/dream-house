@@ -18,7 +18,7 @@ export type Deal = z.infer<typeof Deal>;
 export const Criteria = z.object({
   deal: Deal.describe("buy or rent"),
   places: z.array(z.string().trim().min(1).max(60)).max(5).optional()
-    .describe('Up to 5 of "City, ST", a ZIP code, "Bay Area" or "Chicago area". Leave out to search both areas'),
+    .describe('Up to 5 of "City, ST", a ZIP code, "Bay Area" or "Chicago area". Any US city works, but a new one takes a few seconds and we know less about its homes. Leave out to search both areas'),
   priceMin: z.number().positive().optional().describe("Dollars. Per month for rent"),
   priceMax: z.number().positive().optional().describe("Dollars. Per month for rent"),
   bedsMin: z.number().min(0).max(10).optional()
@@ -53,7 +53,7 @@ export const Home = z.object({
   address: z.string(),
   place: z.string().describe('"City, ST"'),
   zip: z.string(),
-  area: z.string().describe("The prepared area it belongs to"),
+  area: z.string().describe("The prepared area it belongs to, or the place a live search asked for"),
   location: z.object({ lat: z.number(), lon: z.number() }).nullable(),
   type: z.enum(HOME_TYPES).nullable(),
   deal: Deal,
@@ -85,9 +85,17 @@ export type HomeSummary = z.infer<typeof HomeSummary>;
 export const LOOSENABLE = ["priceMin", "priceMax", "bedsMin", "bedsMax", "bathsMin", "musts"] as const;
 export type Loosenable = (typeof LOOSENABLE)[number];
 
+const PlaceStatus = z.enum(["ready", "unknown_place", "live_limit_reached", "not_loaded"]).describe(
+  "unknown_place: we found no homes there. live_limit_reached: no new places until next month, so offer the Bay Area, "
+  + "the Chicago area or a place already loaded. not_loaded: its homes didn't load this time, so offer to search again");
+
+/** Places asked for that we couldn't load, and why. */
+export const NotLoaded = z.array(z.object({ place: z.string(), status: PlaceStatus.extract(["live_limit_reached", "not_loaded"]) }));
+export type NotLoaded = z.infer<typeof NotLoaded>;
+
 const PlaceResult = z.object({
   place: z.string(),
-  status: z.enum(["ready", "unknown_place"]).describe("unknown_place means we have no homes there at all"),
+  status: PlaceStatus,
   asOf: z.string().nullable().describe("Date of the oldest listing"),
   total: z.number(),
   medianPrice: z.number().nullable(),
@@ -133,6 +141,7 @@ export const NextPair = z.object({
   wants: z.array(Feature),
   total: z.number().describe("How many homes fit so far"),
   choices: Choices,
+  notLoaded: NotLoaded,
 });
 export type NextPair = z.infer<typeof NextPair>;
 

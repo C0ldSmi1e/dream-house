@@ -57,7 +57,7 @@ flowchart TB
 
 **Two kinds of place**
 - **Prepared areas** (Bay Area and Chicago area): all sale listings, joined to public records and maps ahead of time.
-- **Anywhere else in the US:** one live RentCast call returns up to 500 real listings. We save them. These homes have basic facts only, and the rest is `unknown`.
+- **Anywhere else in the US:** one live RentCast call returns up to 500 real listings. We save them for a month. These homes have only what the listing says, and the rest is `unknown`. The same happens for a prepared area with no homes to rent or buy in that city, such as San Francisco rentals.
 
 **Rules**
 - Listings often leave out beds, baths, size or year. We store `null`, which means unknown, never 0.
@@ -113,9 +113,9 @@ Counts come from Realtor.com, at 500 per call: Bay Area 6,919 ([San Francisco-Oa
 **No surprise bills**
 - RentCast has [no hard cap](https://developers.rentcast.io/reference/billing-and-pricing) and charges [$0.20 per extra call](https://www.rentcast.io/api), so we enforce our own.
 - Every call goes through one function. It adds 1 to a counter in SQLite *before* calling and refuses at 38, which leaves 7 for live searches and 5 as a safety margin. Refused calls come off again, because RentCast [bills only successful ones](https://developers.rentcast.io/reference/billing-and-pricing). A timeout still counts. The count covers the last 31 days, which is safe for any billing date.
-- The key lives only in `.env` on the server. It never goes in git, chat, logs or a second machine.
+- The key lives only in `.env`, and only on one machine at a time, because each machine counts its own calls. The count travels inside `dream-house.db`. The key never goes in git, chat or logs.
 - Every raw response is saved. Development and tests replay saved copies and never call RentCast.
-- One search can use at most 1 live call. When they run out, we say so and offer places already loaded.
+- One search can use at most 1 live call. It gives up after 45 seconds. Live searches stop at 45 calls, and then we say so and offer places already loaded.
 - Google: we count each picture before it loads and stop at 300 of each type a day, at most 9,300 a month. Google's own [daily quota](https://developers.google.com/maps/billing-and-pricing/manage-costs) is set to 300 too, with 0 unsigned requests. After that we show USGS aerial photos.
 - Every Google picture URL is [signed](https://developers.google.com/maps/digital-signature) on our server. The key is visible in the URL, but is useless without the secret, which stays in `.env`.
 
@@ -159,7 +159,7 @@ Counts come from Realtor.com, at 500 per call: Bay Area 6,919 ([San Francisco-Oa
 | `homes[]` | `id`, `address`, `place`, `location`, `type`, `price`, `beds`, `baths`, `sqft`, `yearBuilt`, `listedOn`, `asOf`, `match`, `has` (every known feature), `lacks` and `unknown` (only Musts and wants) |
 | `byPlace[]` | `place`, `status`, `asOf`, `total`, `medianPrice`, `topMatch` |
 
-`status` is `ready`, `unknown_place` or `live_limit_reached`.
+`status` is `ready`, `unknown_place`, `live_limit_reached`, or `not_loaded` when a live search failed or a search named more than one new place. `next_pair` lists such places in `notLoaded`.
 
 A pick is `{ kind: "homes" | "features", a, b, answer: "a" | "b" | "both" | "neither" }`.
 

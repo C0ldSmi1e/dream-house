@@ -3,6 +3,7 @@ import { Database } from "bun:sqlite";
 import { test } from "bun:test";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { createMcpHandler } from "@modelcontextprotocol/server";
+import { fixedHomes } from "../src/homes.ts";
 import { makeTestHomes, TEST_NOTE } from "../src/test-homes.ts";
 import { learnTaste, rankWants } from "../src/core/learn.ts";
 import { createPictures } from "../src/pictures.ts";
@@ -19,7 +20,7 @@ const wantsAfter = (picks: unknown[]) => rankWants(learnTaste(homes, picks as Pi
 async function connect() {
   const calls: ToolCall[] = [];
   const handler = createMcpHandler(() =>
-    createTools({ homes, note: TEST_NOTE, pictures, screen: "<p>screen</p>", onCall: (c) => calls.push(c) }));
+    createTools({ homes: fixedHomes(homes), note: TEST_NOTE, pictures, screen: "<p>screen</p>", onCall: (c) => calls.push(c) }));
   const client = new Client({ name: "test", version: "1" });
   await client.connect(new StreamableHTTPClientTransport(new URL("http://test/mcp"), {
     fetch: (url, init) => handler.fetch(new Request(url, init)),

@@ -111,8 +111,8 @@ test("pairs never repeat, skip Musts and features no home has, and end", () => {
 
 test("offers only features the homes have, and prices for the chosen deal", () => {
   const all = [home({ garage: "yes" }), home({}, { price: 700_000 }), home({ basement: "yes" }, { deal: "rent", price: 2_000 })];
-  assert.deepEqual(findChoices(all, { deal: "buy" }).features, ["garage"]);
-  assert.deepEqual(findChoices(all, { deal: "rent" }).price, { min: 2_000, max: 2_000 });
-  assert.equal(findChoices(all, {}).price, null);
-  assert.equal(findChoices([], { deal: "buy" }).price, null);
+  assert.deepEqual(findChoices(all, { deal: "buy" }, ["Test area"]).features, ["garage"]);
+  assert.deepEqual(findChoices(all, { deal: "rent" }, ["Test area"]).price, { min: 2_000, max: 2_000 });
+  assert.equal(findChoices(all, {}, ["Test area"]).price, null);
+  assert.equal(findChoices([], { deal: "buy" }, ["Test area"]).price, null);
 });
