@@ -1,0 +1,19 @@
+Example photos for features, free under the [Unsplash license](https://unsplash.com/license). Each is 480 by 320.
+
+| File | Page: `https://unsplash.com/photos/<id>` |
+|---|---|
+| garage | 3qRx6B4cT6g |
+| enclosed-porch | IdWUP1SZ9uw |
+| basement | Tb4bUf6z9gI |
+| fireplace | -_Rvjx9D7QY |
+| central-air | gSvCiyLnCeU |
+| big-yard | McEj5yTaY4A |
+| older-home | IslNMR8-jww |
+| newer-home | 08uIUe2a9XY |
+| single-story | _jh0Rx42TzQ |
+| near-park | MNcS2sBf4KM |
+| near-train | Bw-S-s2kgm0 |
+| near-cafe | 1jIs3w-Ahwg |
+| near-grocery | stpjHJGqZyw |
+| quiet-street | bEXbERm29fQ |
+| low-flood-risk | PBVPXTILFA4 |
