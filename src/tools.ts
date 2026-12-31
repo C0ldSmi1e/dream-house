@@ -90,7 +90,7 @@ export function createTools({ homes, pictures, screen }: Options): McpServer {
       + "Don't search the web for wishes we can't check, unless they ask.",
     inputSchema: z.object({
       criteria: Criteria,
-      offset: z.number().int().min(0).default(0).describe("Skip this many homes to see more"),
+      offset: z.number().int().min(0).default(0).describe("Skip this many homes. Only when they ask for more homes"),
     }),
     outputSchema: SearchResult.extend({ criteria: Criteria, note: z.string() }),
     annotations: READ_ONLY,
@@ -101,9 +101,9 @@ export function createTools({ homes, pictures, screen }: Options): McpServer {
 
   registerAppTool(server, "show_homes", {
     title: "Show homes",
-    description: "Shows homes as picture cards. Use once, after search_homes, with the IDs to show.",
+    description: "Shows homes as picture cards. Use once, after search_homes. In your reply, only suggest homes you show here.",
     inputSchema: z.object({
-      homeIds: z.array(z.string()).min(1).max(HOMES_PER_PAGE).describe("IDs from search_homes, best first"),
+      homeIds: z.array(z.string()).min(1).max(HOMES_PER_PAGE).describe("IDs from search_homes, in its order"),
       criteria: PartialCriteria.describe("The same criteria as the search"),
     }),
     annotations: READ_ONLY,
