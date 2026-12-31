@@ -11,44 +11,50 @@ export type Around = Surroundings & { release: string; lowFloodRisk: boolean | n
 
 /** The usable listings from all saved pages, and why the others were left out. */
 export function pickListings(pages: { deal: Deal; page: ListingPage }[]) {
-  const skipped = { unreadable: 0, "outside the areas": 0, "empty land": 0, "not seen lately": 0, "price too low to be a whole home": 0 };
-  const newest = new Map<string, Offer & { fetchedAt: string }>();
+  const skipped = { unreadable: 0, "outside the areas": 0, "empty land": 0, "not seen lately": 0, "not a whole home": 0 };
+  const newest = new Map<string, Offer & { fetchedAt: string; group: string }>();
   const latestFetch = new Map<string, string>();
 
-  for (const { deal, page: { fetchedAt, listings } } of pages) {
+  for (const { deal, page: { fetchedAt, place, listings } } of pages) {
     for (const row of listings) {
       const { data: listing } = Listing.safeParse(row);
       if (!listing) { skipped.unreadable++; continue; }
       const area = listing.latitude != null && listing.longitude != null
-        ? areaAt(listing.latitude, listing.longitude)?.name : undefined;
+        ? areaAt(listing.latitude, listing.longitude)?.name ?? place : place;
       if (!area) { skipped["outside the areas"]++; continue; }
       if (listing.propertyType === "Land") { skipped["empty land"]++; continue; }
 
-      const group = `${deal} ${area}`;
+      // A live search covers one place, so it says nothing about the rest of its area.
+      const group = `${deal} ${place ?? area}`;
       if (fetchedAt > (latestFetch.get(group) ?? "")) latestFetch.set(group, fetchedAt);
       const key = `${deal} ${listing.id}`;
-      if (fetchedAt >= (newest.get(key)?.fetchedAt ?? "")) newest.set(key, { deal, area, listing, fetchedAt });
+      if (fetchedAt >= (newest.get(key)?.fetchedAt ?? "")) newest.set(key, { deal, area, listing, fetchedAt, group });
     }
   }
 
-  const fresh = [...newest.values()].filter(({ deal, area, listing }) =>
-    listing.status === "Active" && isFresh(listing.lastSeenDate, latestFetch.get(`${deal} ${area}`)!));
+  const fresh = [...newest.values()].filter(({ group, listing }) =>
+    listing.status === "Active" && isFresh(listing.lastSeenDate, latestFetch.get(group)!));
   skipped["not seen lately"] = newest.size - fresh.length;
-  const whole = withoutShares(fresh);
-  skipped["price too low to be a whole home"] = fresh.length - whole.length;
+  const whole = wholeHomes(fresh);
+  skipped["not a whole home"] = fresh.length - whole.length;
   return { offers: whole.map(({ deal, area, listing }): Offer => ({ deal, area, listing })), skipped };
 }
 
-/** Parking spots and shares of a holiday flat are listed as homes, at a tiny part of the usual price in their ZIP. */
-function withoutShares<T extends Offer>(offers: T[]): T[] {
+/**
+ * Parking spots and shares of a holiday flat are listed as homes, at a tiny part of the usual price in their ZIP.
+ * Single rooms are listed too, and their size gives them away.
+ */
+function wholeHomes<T extends Offer>(offers: T[]): T[] {
   const prices = Map.groupBy(offers, (o) => `${o.deal} ${o.listing.zipCode}`);
   return offers.filter((o) => {
+    if (o.listing.squareFootage && o.listing.squareFootage < SMALLEST_SQFT) return false;
     const sorted = prices.get(`${o.deal} ${o.listing.zipCode}`)!.map((p) => p.listing.price).sort((a, b) => a - b);
     return sorted.length < 5 || o.listing.price >= sorted[Math.floor(sorted.length / 2)]! * 0.1;
   });
 }
 
 const UNKNOWN: Fact = { value: "unknown", source: null, asOf: null };
+const SMALLEST_SQFT = 150;
 const OLD_BEFORE = 1940;
 const NEW_FROM = 2000;
 const BIG_YARD_SQFT = 4_000;

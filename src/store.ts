@@ -24,6 +24,16 @@ export function replaceHomes(db: Database, homes: Home[]) {
   })();
 }
 
+/** Swaps the homes a live search found before for the ones it found now. */
+export function updateHomes(db: Database, old: Home[], homes: Home[]) {
+  const remove = db.prepare("DELETE FROM homes WHERE id = ?");
+  const save = db.prepare("INSERT OR REPLACE INTO homes (id, home) VALUES (?, ?)");
+  db.transaction(() => {
+    for (const home of old) remove.run(home.id);
+    for (const home of homes) save.run(home.id, JSON.stringify(Home.parse(home)));
+  })();
+}
+
 export function readHomes(db: Database): Home[] {
   const rows = db.prepare("SELECT home FROM homes ORDER BY id").all() as { home: string }[];
   return rows.map((row) => Home.parse(JSON.parse(row.home)));
