@@ -1,0 +1,144 @@
+import type { Criteria, Feature, Home, HomeSummary, PartialCriteria } from "./types.ts";
+
+const LOOSENABLE = ["priceMin", "priceMax", "bedsMin", "bathsMin", "musts"] as const;
+export type Loosenable = (typeof LOOSENABLE)[number];
+
+type PlaceResult = {
+  place: string;
+  status: "ready" | "unknown_place";
+  asOf: string | null;
+  total: number;
+  medianPrice: number | null;
+  topMatch: number | null;
+};
+
+export type SearchResult = {
+  /** How many homes fit everything. 0 when `relaxed` is not empty. */
+  total: number;
+  /** Filters we loosened because nothing fit. */
+  relaxed: Loosenable[];
+  homes: HomeSummary[];
+  byPlace: PlaceResult[];
+};
+
+/** How far a home is from a filter, as a share of it. 0 means it fits. */
+function miss(home: Home, c: PartialCriteria, filter: Loosenable): number {
+  const under = (value: number, min = 0) => (value < min ? (min - value) / min : 0);
+  switch (filter) {
+    case "priceMin": return under(home.price, c.priceMin);
+    case "priceMax": return c.priceMax && home.price > c.priceMax ? home.price / c.priceMax - 1 : 0;
+    case "bedsMin": return under(home.beds, c.bedsMin);
+    case "bathsMin": return under(home.baths, c.bathsMin);
+    case "musts": {
+      const musts = c.musts ?? [];
+      const no = musts.filter((f) => home.facts[f].value === "no");
+      return musts.length ? no.length / musts.length : 0;
+    }
+  }
+}
+
+const missed = (home: Home, c: PartialCriteria) => LOOSENABLE.filter((f) => miss(home, c, f) > 0);
+const distance = (home: Home, c: PartialCriteria) =>
+  LOOSENABLE.reduce((sum, f) => sum + miss(home, c, f), 0);
+
+/** Homes that fit. If none do, the closest ones, and which filters had to give. */
+export function findHomes(homes: Home[], c: PartialCriteria): { homes: Home[]; relaxed: Loosenable[] } {
+  const inPlace = homes.filter((h) => (!c.deal || h.deal === c.deal) && inPlaces(h, c.places));
+  const fits = inPlace.filter((h) => !missed(h, c).length);
+  if (fits.length || !inPlace.length) return { homes: fits, relaxed: [] };
+
+  const closest = inPlace.reduce((best, h) => {
+    const fewer = missed(h, c).length - missed(best, c).length;
+    return fewer < 0 || (fewer === 0 && distance(h, c) < distance(best, c)) ? h : best;
+  });
+  const relaxed = missed(closest, c);
+  return { homes: inPlace.filter((h) => missed(h, c).every((f) => relaxed.includes(f))), relaxed };
+}
+
+/** Yes counts 1, unknown 0.5, no 0. Wants higher in the list weigh more. */
+export function matchPercent(home: Home, wants: Feature[] = []): number | null {
+  if (!wants.length) return null;
+  const points = { yes: 1, unknown: 0.5, no: 0 };
+  let score = 0;
+  let most = 0;
+  wants.forEach((want, i) => {
+    const weight = wants.length - i;
+    score += weight * points[home.facts[want].value];
+    most += weight;
+  });
+  return Math.round((100 * score) / most);
+}
+
+export function summarize(home: Home, c: PartialCriteria): HomeSummary {
+  const asked = [...new Set([...(c.musts ?? []), ...(c.wants ?? [])])];
+  const { id, address, place, price, beds, baths, facts } = home;
+  return {
+    id, address, place, price, beds, baths,
+    match: matchPercent(home, c.wants),
+    has: (Object.keys(facts) as Feature[]).filter((f) => facts[f].value === "yes"),
+    lacks: asked.filter((f) => facts[f].value === "no"),
+    unknown: asked.filter((f) => facts[f].value === "unknown"),
+  };
+}
+
+export function searchHomes(all: Home[], c: Criteria, offset = 0, limit = 8): SearchResult {
+  const found = findHomes(all, c);
+  const unknownMusts = (h: Home) => (c.musts ?? []).filter((f) => h.facts[f].value === "unknown").length;
+  const best = found.homes
+    .map((home) => ({
+      home,
+      far: distance(home, c),
+      unsure: unknownMusts(home),
+      match: matchPercent(home, c.wants) ?? 0,
+    }))
+    .sort((a, b) =>
+      a.far - b.far || a.unsure - b.unsure || b.match - a.match || a.home.price - b.home.price);
+
+  const fits = found.relaxed.length ? [] : found.homes;
+  return {
+    total: fits.length,
+    relaxed: found.relaxed,
+    homes: best.slice(offset, offset + limit).map(({ home }) => summarize(home, c)),
+    byPlace: byPlace(all, fits, c),
+  };
+}
+
+function byPlace(all: Home[], fits: Home[], c: Criteria): PlaceResult[] {
+  const asked = c.places?.length ? c.places : [...new Set(all.map((h) => h.area))];
+  const rows = new Map<string, PlaceResult>();
+  for (const name of asked) {
+    const here = all.filter((h) => isIn(h, name));
+    if (!here.length) {
+      rows.set(name, {
+        place: name, status: "unknown_place", asOf: null, total: 0, medianPrice: null, topMatch: null,
+      });
+    }
+    // An area is broken down into its cities, so they can be compared.
+    for (const place of isZip(name) && here.length ? [name] : new Set(here.map((h) => h.place))) {
+      const fitting = fits.filter((h) => isIn(h, place));
+      const prices = fitting.map((h) => h.price).sort((a, b) => a - b);
+      const matches = fitting.map((h) => matchPercent(h, c.wants)).filter((m) => m !== null);
+      rows.set(place, {
+        place,
+        status: "ready",
+        asOf: here.filter((h) => isIn(h, place)).map((h) => h.asOf).sort()[0] ?? null,
+        total: fitting.length,
+        medianPrice: median(prices),
+        topMatch: matches.length ? Math.max(...matches) : null,
+      });
+    }
+  }
+  return [...rows.values()];
+}
+
+function median(sorted: number[]): number | null {
+  const middle = sorted.length / 2;
+  const low = sorted[Math.ceil(middle) - 1];
+  const high = sorted[Math.floor(middle)];
+  return low === undefined || high === undefined ? null : (low + high) / 2;
+}
+
+const isZip = (name: string) => /^\d{5}$/.test(name);
+const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+const isIn = (h: Home, name: string) => same(h.place, name) || same(h.area, name) || h.zip === name;
+const inPlaces = (h: Home, places: string[] = []) => !places.length || places.some((p) => isIn(h, p));

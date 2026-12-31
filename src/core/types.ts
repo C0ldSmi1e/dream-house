@@ -1,0 +1,91 @@
+import { z } from "zod";
+
+// A draft until we see real records. Order is how the screen lists them.
+export const FEATURES = [
+  "porch", "garage", "basement", "fireplace", "central_air", "big_yard",
+  "older_home", "newer_home", "single_story", "no_hoa",
+  "near_park", "near_train", "near_cafe", "near_grocery",
+  "quiet_street", "low_flood_risk",
+] as const;
+
+export const Feature = z.enum(FEATURES);
+export type Feature = z.infer<typeof Feature>;
+
+export const Deal = z.enum(["buy", "rent"]);
+export type Deal = z.infer<typeof Deal>;
+
+/** Everything a person wants. Typing and tapping both edit it. */
+export const Criteria = z.object({
+  deal: Deal.describe("buy or rent"),
+  places: z.array(z.string().trim().min(1).max(60)).max(5).optional()
+    .describe('Up to 5 of "City, ST", a ZIP code, "Bay Area" or "Chicago area". Leave out to search both areas'),
+  priceMin: z.number().positive().optional().describe("Dollars. Per month for rent"),
+  priceMax: z.number().positive().optional().describe("Dollars. Per month for rent"),
+  bedsMin: z.number().min(0).max(10).optional(),
+  bathsMin: z.number().min(0).max(10).optional(),
+  musts: z.array(Feature).max(5).optional()
+    .describe("Only features the person says they must have. These remove homes"),
+  wants: z.array(Feature).max(10).optional()
+    .describe("Features the person would like, most important first. These set the % match"),
+  cannotCheck: z.array(z.string().max(80)).max(5).optional()
+    .describe('Wishes that fit no feature, in a few words, such as "sunny kitchen"'),
+});
+export type Criteria = z.infer<typeof Criteria>;
+
+/** Criteria while someone is still working out what they want. */
+export const PartialCriteria = Criteria.partial();
+export type PartialCriteria = z.infer<typeof PartialCriteria>;
+
+export type Fact = {
+  value: "yes" | "no" | "unknown";
+  source: string | null;
+  asOf: string | null;
+};
+
+export type Home = {
+  id: string;
+  address: string;
+  /** "City, ST" */
+  place: string;
+  zip: string;
+  /** The prepared area it belongs to */
+  area: string;
+  deal: Deal;
+  price: number;
+  beds: number;
+  baths: number;
+  sqft: number;
+  yearBuilt: number;
+  asOf: string;
+  listingOffice: string;
+  nearby: { what: string; minutesWalk: number }[];
+  facts: Record<Feature, Fact>;
+};
+
+export const HomeSummary = z.object({
+  id: z.string(),
+  address: z.string(),
+  place: z.string(),
+  price: z.number(),
+  beds: z.number(),
+  baths: z.number(),
+  match: z.number().nullable().describe("% match with the wants. null when there are no wants"),
+  has: z.array(Feature).describe("Every feature we know this home has"),
+  lacks: z.array(Feature).describe("Musts and wants this home does not have"),
+  unknown: z.array(Feature).describe("Musts and wants we have no data on for this home"),
+});
+export type HomeSummary = z.infer<typeof HomeSummary>;
+
+const homePair = z.object({ kind: z.literal("homes"), a: z.string(), b: z.string() });
+const featurePair = z.object({ kind: z.literal("features"), a: Feature, b: Feature });
+const answer = z.enum(["a", "b", "both", "neither"]);
+
+export type Pair = z.infer<typeof homePair> | z.infer<typeof featurePair>;
+
+/** A pair the person saw, and what they tapped. */
+export const Pick = z.discriminatedUnion("kind", [
+  homePair.extend({ answer }),
+  featurePair.extend({ answer }),
+]);
+export type Pick = z.infer<typeof Pick>;
+export type Answer = Pick["answer"];
