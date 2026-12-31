@@ -2,7 +2,7 @@
 
 How we build what [PRODUCT_DESIGN.md](PRODUCT_DESIGN.md) describes, for $0 a month in data costs.
 
-- **Stage:** design approved. Real listings match public records well enough for the free plan (section 7). The test plugin works in ChatGPT on the web with made-up homes. The first full load has 15,875 real homes (section 3). Last updated 2026-12-31.
+- **Stage:** design approved. Real listings match public records well enough for the free plan (section 7). The test plugin works in ChatGPT on the web with made-up homes. The first full load has 16,343 real homes (section 3). Last updated 2026-12-31.
 - **How to read this:** facts with links come from public docs. Section 7 has what we learned from real homes. Section 8 lists what could prove this design wrong.
 
 ## 1. Overview
@@ -102,12 +102,12 @@ Counts come from Realtor.com, at 500 per call: Bay Area 6,919 ([San Francisco-Oa
 
 | | Bay Area sales | Bay Area rentals | Chicago sales | Chicago rentals |
 |---|---|---|---|---|
-| Homes | 5,409 | 1,000 | 7,966 | 1,500 |
-| Counties | 10 | Alameda, Santa Clara | Cook, DuPage, Will, Lake | Cook |
+| Homes | 5,409 | 1,468 | 7,966 | 1,500 |
+| Counties | 10 | Alameda, Santa Clara, San Francisco | Cook, DuPage, Will, Lake | Cook |
 | Everything seen in 7 days? | Yes | No, more exist | No, more exist | No, more exist |
 
-- The count was 37 calls after it, including two failed ones.
-- **Rentals are the weak spot.** RentCast updates them a county at a time, so the newest ones all come from one or two counties. San Francisco has none.
+- The count was 38 calls after it, including two failed ones and one live search for San Francisco rentals.
+- **Rentals are the weak spot.** RentCast updates them a county at a time, so the newest ones all come from a few counties. A live search fills in a missing city.
 - 5,357 homes matched a county record: 407 of 470 in San Francisco, and 4,950 of 8,046 in Cook County.
 
 **No surprise bills**
