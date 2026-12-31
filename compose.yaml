@@ -1,0 +1,16 @@
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:3000" # your HTTPS proxy forwards to this
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      LOG_CALLS: "1" # test plugin only: logs every tool call and its input
+    volumes:
+      - data:/app/data
+
+volumes:
+  data:

@@ -25,6 +25,18 @@ Dream House is a ChatGPT plugin that finds real US homes. People react to pictur
 - No keys or raw data in git.
 - Ask Daniel before spending money or doing anything that can't be undone.
 
+## Commands
+
+Needs Node 22.18 or newer. Node runs the TypeScript directly, so only the screen has a build step.
+
+| Command | Does |
+|---|---|
+| `npm install` | Installs everything |
+| `npm run dev` | Builds the screen, then runs the server on port 3000 |
+| `npm test` | Runs `test/**/*.test.ts` |
+| `npm run check` | Checks types |
+| `docker compose up -d --build` | Runs it like the real server. Files that must survive go in `/app/data` |
+
 ## Resources
 
 - [Product design](docs/PRODUCT_DESIGN.md): what we build and why. Read before changing what users see.
