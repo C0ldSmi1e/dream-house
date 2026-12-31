@@ -4,11 +4,11 @@ import { z } from "zod";
 import type { Home, HomePictures, PicturesResult } from "./core/types.ts";
 
 /** Hosts the screen loads pictures from. */
-export const PICTURE_HOSTS = ["https://maps.googleapis.com", "https://imagery.nationalmap.gov"];
+export const PICTURE_HOSTS = ["https://maps.googleapis.com", "https://imagery.geoplatform.gov"];
 
 // Google gives 10,000 of each type a month for free. 300 a day can't pass that.
 export const DAILY_CAP = 300;
-const LOT_METERS = 70;
+const LOT_METERS = 90;
 
 type Place = NonNullable<Home["location"]>;
 type Google = { key: string; secret: string };
@@ -18,7 +18,7 @@ const Metadata = z.object({ status: z.string(), date: z.string().optional() });
 
 /**
  * Finds a front and a lot picture for each home. Google's terms don't allow Street View next to
- * another map, so one answer is all Google or all USGS, never a mix.
+ * another map, so one answer is all Google or all USDA, never a mix.
  */
 export function createPictures({ google, db, fetch: get = fetch, now = () => new Date() }: Options) {
   db.run("CREATE TABLE IF NOT EXISTS google_pictures (day TEXT, kind TEXT, used INTEGER, PRIMARY KEY (day, kind))");
@@ -67,12 +67,12 @@ export function createPictures({ google, db, fetch: get = fetch, now = () => new
         if (pictures) return { source: "Google Maps", homes: pictures };
       } catch (error) {
         // Never log the URL: it holds the key.
-        console.error("Google pictures failed, using USGS:", error instanceof Error ? error.message : error);
+        console.error("Google pictures failed, using USDA:", error instanceof Error ? error.message : error);
       }
     }
     return {
-      source: "USGS",
-      homes: homes.map(({ id, location }) => ({ id, front: null, frontDate: null, above: location && usgsUrl(location) })),
+      source: "USDA",
+      homes: homes.map(({ id, location }) => ({ id, front: null, frontDate: null, above: location && usdaUrl(location) })),
     };
   };
 }
@@ -94,11 +94,12 @@ export function sign(pathAndQuery: string, secret: string): string {
     .replaceAll("+", "-").replaceAll("/", "_");
 }
 
-function usgsUrl({ lat, lon }: Place): string {
-  const dLat = (LOT_METERS * 3) / 4 / 2 / 111_320;
+/** Aerial photos by the USDA (NAIP): free, public domain, no key. Wide, because we show no street picture next to them. */
+function usdaUrl({ lat, lon }: Place): string {
+  const dLat = LOT_METERS / 2 / 2 / 111_320;
   const dLon = LOT_METERS / 2 / (111_320 * Math.cos((lat * Math.PI) / 180));
-  return `https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer/exportImage?${new URLSearchParams({
+  return `https://imagery.geoplatform.gov/iipp/rest/services/NAIP/NAIP_plus/ImageServer/exportImage?${new URLSearchParams({
     bbox: [lon - dLon, lat - dLat, lon + dLon, lat + dLat].map((n) => n.toFixed(6)).join(),
-    bboxSR: "4326", imageSR: "3857", size: "640,480", format: "jpg", f: "image",
+    bboxSR: "4326", imageSR: "3857", size: "800,400", format: "jpg", f: "image",
   })}`;
 }

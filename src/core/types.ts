@@ -144,7 +144,7 @@ export const HomePictures = z.object({
 });
 export type HomePictures = z.infer<typeof HomePictures>;
 
-export const PicturesResult = z.object({ source: z.enum(["Google Maps", "USGS"]), homes: z.array(HomePictures) });
+export const PicturesResult = z.object({ source: z.enum(["Google Maps", "USDA"]), homes: z.array(HomePictures) });
 export type PicturesResult = z.infer<typeof PicturesResult>;
 
 /** What the screen gets from the two tools that open it. */

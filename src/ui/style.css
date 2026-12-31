@@ -63,6 +63,10 @@ section > button { justify-self: start; }
 .photos { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
 .photo { display: block; width: 100%; aspect-ratio: 4 / 3; background: var(--tint); }
 .photo.wide { aspect-ratio: 2 / 1; object-fit: cover; }
+.pinned { position: relative; }
+/* The tip of the pin sits on the home. */
+.pinned:not(:has(.none)) svg { position: absolute; left: 50%; top: 50%; translate: -50% -92%; fill: #d5432f; stroke: #fff; stroke-width: 1.5; }
+.pinned:has(.none) svg { display: none; }
 .photo.none { display: grid; place-items: center; color: var(--quiet); font-size: 14px; }
 .source { font: 400 13px Roboto, Arial, sans-serif; white-space: nowrap; }
 
@@ -87,6 +91,7 @@ section > button { justify-self: start; }
 .card .tiles { padding: 8px 8px 0; }
 .card .pick { position: absolute; inset: 0; border: 0; border-radius: 16px; background: none; outline-offset: -3px; opacity: 1; }
 .card .link { position: relative; margin-left: auto; font-size: 14px; }
+.where { padding: 6px 12px 0; }
 .facts { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; margin-top: auto; padding: 4px 4px 4px 12px; }
 .facts span { display: inline-flex; align-items: center; gap: 4px; }
 .match { color: var(--accent); }

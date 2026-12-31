@@ -80,6 +80,14 @@ test("offset pages through without repeats", () => {
   assert.equal(new Set([...page(0), ...page(8)]).size, 12);
 });
 
+test("compares the towns with the best matches, not only the biggest", () => {
+  const big = Array.from({ length: 12 }, (_, i) => [0, 1].map(() => home({}, { place: `Big ${i}, IL` }))).flat();
+  const gem = home({ garage: "yes" }, { place: "Gem, IL" });
+  const { byPlace } = searchHomes([...big, gem], { deal: "buy", places: ["Test area"], wants: ["garage"] }, 0);
+  assert.equal(byPlace[0]!.place, "Gem, IL");
+  assert.equal(byPlace.length, 10);
+});
+
 test("taps teach wants, and what the person set stays first", () => {
   const a = home({ enclosed_porch: "yes" });
   const b = home({ garage: "yes" });

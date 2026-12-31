@@ -25,6 +25,7 @@ export function HomeCard({ home, pictures, asked, only, pick, busy, children }: 
     <article className="card">
       <HomePictures home={home} pictures={pictures} />
       <Tiles features={features} asked={asked} />
+      {!pick && <p className="where quiet">{home.place}</p>}
       <div className="facts">
         <strong>{money(home.price)}</strong>
         <span><BedDouble size={18} aria-label="Beds" /> {home.beds ?? "?"}</span>

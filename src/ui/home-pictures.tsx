@@ -1,4 +1,5 @@
 import type { App } from "@modelcontextprotocol/ext-apps/react";
+import { MapPin } from "lucide-react";
 import { useEffect, useState } from "react";
 import { type HomeSummary, PicturesResult } from "../core/types.ts";
 import { call } from "./host.ts";
@@ -7,7 +8,7 @@ import { HouseDrawing } from "./house-drawing.tsx";
 /** Homes without a location are the made-up ones, so we draw them. */
 export type Pictures = PicturesResult | "loading" | "failed" | "drawings";
 
-/** One request for all homes on screen, because Google and USGS pictures can't be mixed. */
+/** One request for all homes on screen, because Google and USDA pictures can't be mixed. */
 export function usePictures(app: App, homes: HomeSummary[]): Pictures {
   const ids = homes.filter((h) => h.location).map((h) => h.id).join();
   const [found, setFound] = useState<{ ids: string; pictures: Pictures }>();
@@ -29,8 +30,15 @@ export function HomePictures({ home, pictures }: { home: HomeSummary; pictures: 
   if (pictures === "loading") return <span className="photo wide" />;
   const mine = pictures === "failed" ? undefined : pictures.homes.find((p) => p.id === home.id);
   if (!mine?.above) return <span className="photo wide none">No picture</span>;
-  // USGS has no street pictures at all, so its lot picture gets the room.
-  if (pictures !== "failed" && pictures.source === "USGS") return <Photo wide url={mine.above} alt={`${home.address} from above`} />;
+  // USDA has no street pictures at all, so its lot picture gets the room. Google's own has a marker already.
+  if (pictures !== "failed" && pictures.source === "USDA") {
+    return (
+      <div className="pinned">
+        <Photo wide url={mine.above} alt={`${home.address} from above`} />
+        <MapPin size={30} aria-hidden />
+      </div>
+    );
+  }
   return (
     <div className="photos">
       {mine.front ? <Photo url={mine.front} alt={`Street view of ${home.address}`} /> : <span className="photo none">No street picture</span>}
