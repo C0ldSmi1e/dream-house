@@ -63,7 +63,7 @@ flowchart TB
 - Listings often leave out beds, baths, size or year. We store `null`, which means unknown, never 0.
 - Every fact stores its value (`yes`, `no`, `unknown`), source and date.
 - Price, status, size and bedrooms come from the listing first. Other building facts come from public records.
-- **Homes we leave out:** empty land, listings RentCast hasn't seen for 7 days, prices under 10% of the middle price in their ZIP (parking spots or shares of a holiday flat), and anything under 150 sq ft (single rooms).
+- **Homes we leave out:** empty land, listings RentCast hasn't seen for 7 days, prices under 10% of the middle price in their ZIP (parking spots or shares of a holiday flat), and single rooms: anything under 150 sq ft, or a rental that costs under 25% of the usual price per bed in its ZIP.
 - If an address could match two records, we match neither. We never guess.
 - We don't store owner names.
 

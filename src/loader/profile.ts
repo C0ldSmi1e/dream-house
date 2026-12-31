@@ -41,17 +41,24 @@ export function pickListings(pages: { deal: Deal; page: ListingPage }[]) {
 }
 
 /**
- * Parking spots and shares of a holiday flat are listed as homes, at a tiny part of the usual price in their ZIP.
- * Single rooms are listed too, and their size gives them away.
+ * Leaves out what isn't a whole home:
+ * - Parking spots and shares of a holiday flat, at a tiny part of the usual price in their ZIP.
+ * - Single rooms, which are tiny, or rent for far too little for the beds listed, because those are the whole building's.
  */
 function wholeHomes<T extends Offer>(offers: T[]): T[] {
-  const prices = Map.groupBy(offers, (o) => `${o.deal} ${o.listing.zipCode}`);
+  const perBed = ({ listing }: Offer) => listing.price / Math.max(1, listing.bedrooms ?? 1);
+  const usual = new Map([...Map.groupBy(offers, zipOf)].map(([zip, here]) =>
+    [zip, here.length < 5 ? null : { price: middle(here.map((o) => o.listing.price)), perBed: middle(here.map(perBed)) }]));
   return offers.filter((o) => {
     if (o.listing.squareFootage && o.listing.squareFootage < SMALLEST_SQFT) return false;
-    const sorted = prices.get(`${o.deal} ${o.listing.zipCode}`)!.map((p) => p.listing.price).sort((a, b) => a - b);
-    return sorted.length < 5 || o.listing.price >= sorted[Math.floor(sorted.length / 2)]! * 0.1;
+    const here = usual.get(zipOf(o));
+    if (!here) return true;
+    return o.listing.price >= here.price * 0.1 && (o.deal === "buy" || perBed(o) >= here.perBed * 0.25);
   });
 }
+
+const zipOf = ({ deal, listing }: Offer) => `${deal} ${listing.zipCode}`;
+const middle = (values: number[]) => values.sort((a, b) => a - b)[Math.floor(values.length / 2)]!;
 
 const UNKNOWN: Fact = { value: "unknown", source: null, asOf: null };
 const SMALLEST_SQFT = 150;
