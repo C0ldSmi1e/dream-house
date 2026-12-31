@@ -6,8 +6,6 @@ services:
     env_file:
       - path: .env
         required: false
-    environment:
-      LOG_CALLS: "1" # test plugin only: logs every tool call and what people typed
     volumes:
       - data:/app/data
     networks: [tunnel-net]

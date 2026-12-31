@@ -1,5 +1,5 @@
 import { Check, CircleHelp, X } from "lucide-react";
-import type { Fact, Feature, Home, HomeSummary, PartialCriteria } from "../core/types.ts";
+import { type Fact, type Feature, type Home, type HomeSummary, MAX_WANTS, type PartialCriteria } from "../core/types.ts";
 import { LABELS, Tiles, WEAK } from "./features.tsx";
 import { day, goodFirst, wanted } from "./format.ts";
 import { Credit, HomePictures, type Pictures } from "./home-pictures.tsx";
@@ -86,5 +86,5 @@ export function Details({ home, summary, pictures, criteria, busy, close, alike,
 
 /** The best features to search by when someone wants more homes like this one. */
 export const likeThis = (home: Home, summary: HomeSummary, criteria: PartialCriteria) => ({
-  deal: home.deal, places: criteria.places, wants: goodFirst(summary, wanted(criteria)).slice(0, 10),
+  deal: home.deal, places: criteria.places, wants: goodFirst(summary, wanted(criteria)).slice(0, MAX_WANTS),
 });

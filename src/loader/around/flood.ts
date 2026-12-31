@@ -1,7 +1,7 @@
 /** Flood zones from FEMA's official map, saved per location, because its server is slow and rarely changes. */
 import type { Database } from "bun:sqlite";
 import { z } from "zod";
-import type { Point } from "./maps.ts";
+import type { Point } from "../geo.ts";
 
 const URL = "https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServer/28/query";
 const BATCH = 50;
@@ -14,7 +14,7 @@ const Answer = z.object({
     geometry: z.object({ rings: z.array(Ring) }),
   })),
 });
-export type Zone = z.infer<typeof Answer>["features"][number];
+type Zone = z.infer<typeof Answer>["features"][number];
 
 /** Fills in locations we don't know yet. If FEMA fails, those stay unknown, and it says how many. */
 export async function fillFlood(db: Database, points: Point[]): Promise<number> {
@@ -77,7 +77,7 @@ async function zonesAt(points: Point[]): Promise<Zone[]> {
       return answer.features;
     } catch (error) {
       if (attempt === 3) throw error;
-      await new Promise((done) => setTimeout(done, 2_000 * 2 ** attempt));
+      await Bun.sleep(2_000 * 2 ** attempt);
     }
   }
 }

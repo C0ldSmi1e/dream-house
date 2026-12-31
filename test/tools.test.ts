@@ -1,26 +1,25 @@
 import assert from "node:assert/strict";
 import { Database } from "bun:sqlite";
-import { test } from "bun:test";
+import { spyOn, test } from "bun:test";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { createMcpHandler } from "@modelcontextprotocol/server";
-import { fixedHomes } from "../src/homes.ts";
-import { makeTestHomes, TEST_NOTE } from "../src/test-homes.ts";
-import { learnTaste, rankWants } from "../src/core/learn.ts";
-import { createPictures } from "../src/pictures.ts";
+import { nextPair } from "../src/core/learn.ts";
 import type { Pick } from "../src/core/types.ts";
-import { createTools, type ToolCall } from "../src/tools.ts";
+import type { Homes } from "../src/homes.ts";
+import { createPictures } from "../src/pictures.ts";
+import { createTools } from "../src/tools.ts";
+import { makeUpHomes } from "./fixtures/made-up-homes.ts";
 
-const homes = makeTestHomes();
+spyOn(console, "error").mockImplementation(() => {});
 
+const all = makeUpHomes();
+const homes: Homes = { areas: ["Bay Area", "Chicago area"], all: () => all, load: async () => [] };
 const pictures = createPictures({ db: new Database() });
-
-const wantsAfter = (picks: unknown[]) => rankWants(learnTaste(homes, picks as Pick[]), {});
+const wantsAfter = (picks: unknown[]) => nextPair(all, {}, picks as Pick[], []).wants;
 
 /** A real MCP client, talking to a server that keeps nothing between calls, like production. */
 async function connect() {
-  const calls: ToolCall[] = [];
-  const handler = createMcpHandler(() =>
-    createTools({ homes: fixedHomes(homes), note: TEST_NOTE, pictures, screen: "<p>screen</p>", onCall: (c) => calls.push(c) }));
+  const handler = createMcpHandler(() => createTools({ homes, pictures, screen: "<p>screen</p>" }));
   const client = new Client({ name: "test", version: "1" });
   await client.connect(new StreamableHTTPClientTransport(new URL("http://test/mcp"), {
     fetch: (url, init) => handler.fetch(new Request(url, init)),
@@ -29,7 +28,7 @@ async function connect() {
     const result = await client.callTool({ name, arguments: args });
     return { ...result, data: result.structuredContent as any };
   };
-  return { client, call, calls };
+  return { client, call };
 }
 
 test("offers read-only tools, and hides the screen's own two from ChatGPT", async () => {
@@ -49,9 +48,11 @@ test("offers read-only tools, and hides the screen's own two from ChatGPT", asyn
 });
 
 test("a whole conversation: pick, search, cheaper, show, details", async () => {
-  const { call, calls } = await connect();
+  const { call } = await connect();
   const criteria = { deal: "buy", places: ["Chicago area"] };
-  assert.deepEqual((await call("start_picking", { criteria })).data, { view: "picking", note: TEST_NOTE, criteria, picks: [] });
+  const { note, ...opened } = (await call("start_picking", { criteria })).data;
+  assert.match(note, /^Real listings/);
+  assert.deepEqual(opened, { view: "picking", criteria, picks: [] });
 
   const picks: unknown[] = [];
   let wants: string[] = [];
@@ -65,7 +66,7 @@ test("a whole conversation: pick, search, cheaper, show, details", async () => {
 
   // They type a new place while picking: same taps, new place.
   const moved = { ...criteria, places: ["Oak Park, IL"] };
-  assert.deepEqual((await call("start_picking", { criteria: moved, picks })).data, { view: "picking", note: TEST_NOTE, criteria: moved, picks });
+  assert.deepEqual((await call("start_picking", { criteria: moved, picks })).data, { view: "picking", note, criteria: moved, picks });
   const pair = (await call("next_pair", { criteria: moved, picks })).data;
   assert.deepEqual(pair.wants, wantsAfter(picks));
   assert.ok(pair.total > 0);
@@ -84,15 +85,13 @@ test("a whole conversation: pick, search, cheaper, show, details", async () => {
   assert.deepEqual(shown.homes, cheaper.homes.slice(0, 3));
   const details = (await call("get_homes", { homeIds })).data;
   assert.ok(Object.values(details.homes[0].facts).every((f: any) => f.value === "unknown" || f.source));
-  assert.equal(calls.length, 13);
 });
 
 test("refuses made-up homes and features", async () => {
-  const { call, calls } = await connect();
+  const { call } = await connect();
   const home = await call("show_homes", { homeIds: ["h1", "h99999"], criteria: {} });
   assert.ok(home.isError);
   assert.match((home.content as any)[0].text, /h99999.*search_homes/);
-  assert.match(calls[0]!.error!, /h99999/);
 
   const pick = { kind: "homes", a: "h1", b: "h99999", answer: "a" };
   assert.ok((await call("start_picking", { criteria: {}, picks: [pick] })).isError);
@@ -100,10 +99,4 @@ test("refuses made-up homes and features", async () => {
   const feature = await call("search_homes", { criteria: { deal: "buy", wants: ["helipad"] } })
     .then((r) => r.isError, () => true);
   assert.ok(feature);
-});
-
-test("test homes say they are made up, and keep their IDs between restarts", async () => {
-  const { call } = await connect();
-  assert.match((await call("search_homes", { criteria: { deal: "rent" } })).data.note, /made up/);
-  assert.deepEqual(makeTestHomes(), homes);
 });

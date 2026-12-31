@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { Database } from "bun:sqlite";
 import { test } from "bun:test";
 import { createPictures, DAILY_CAP, sign } from "../src/pictures.ts";
-import { makeTestHomes } from "../src/test-homes.ts";
+import { makeUpHomes } from "./fixtures/made-up-homes.ts";
 
 const google = { key: "test-key", secret: "vNIXE0xscrmjlyV-12Nj_BvUPaw=" };
-const homes = makeTestHomes().slice(0, 2).map((h) => ({ ...h, location: { lat: 41.94, lon: -87.73 } }));
+const homes = makeUpHomes().slice(0, 2).map((h) => ({ ...h, location: { lat: 41.94, lon: -87.73 } }));
 
 /** Google, with a street picture of every home unless told otherwise. */
 function fakeGoogle(answer: object = { status: "OK", date: "2022-06" }) {

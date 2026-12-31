@@ -1,12 +1,9 @@
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { useState } from "react";
-import type { Choices, Feature, PartialCriteria } from "../core/types.ts";
+import { type Choices, type Feature, MAX_MUSTS, MAX_WANTS, type PartialCriteria } from "../core/types.ts";
 import { FeaturePicture } from "./feature-picture.tsx";
 import { LABELS } from "./features.tsx";
 import { Chip, Filters, Group } from "./filters.tsx";
-
-const MAX_MUSTS = 5;
-const MAX_WANTS = 10;
 
 type Props = {
   musts: Feature[];

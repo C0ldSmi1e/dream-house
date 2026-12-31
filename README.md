@@ -20,8 +20,8 @@ A ChatGPT plugin that finds real US homes, to rent or buy.
 
 1. **Tap.** Pick between two homes or two features. "Both" and "Neither" count too.
 2. **See your taste.** Your taps become a ranked list. Reorder it, or mark a **Must**.
-3. **Get homes.** They come sorted by % match. Open one to see its weak points and what we don't know.
-4. **Change your mind.** Tap **More like this**, or tell ChatGPT "only in Chicago". Your taps are kept.
+3. **Get homes.** They come sorted by % match. Open **Details** to see weak points and what we don't know.
+4. **Change your mind.** Tap **More like this** in the details, or tell ChatGPT "only in Chicago". Your taps are kept.
 
 ![Real homes, best match first](docs/images/results.webp)
 
@@ -37,7 +37,7 @@ Already know what you want? Type it, and skip the taps.
 - No interior photos. We found no source we're allowed to use, so **Look it up** opens a web search for the address.
 - The Bay Area and Chicago area are loaded ahead of time: 16,333 homes in late December 2026. Rentals there cover Alameda, Santa Clara, San Francisco and Cook counties.
 - Any other US city or ZIP is searched live, up to 500 listings, with facts from the listing and free maps. On the free data plan, only a few new places fit each month.
-- Garage, basement and fireplace are only known for part of the Chicago area, mostly houses. Elsewhere they show as unknown.
+- Garage, basement, fireplace and central air are mostly known for houses in Cook County, around Chicago. Elsewhere they usually show as unknown.
 - Listings are saved copies, so some may be gone. Each shows the date it was last seen.
 
 ## Run it
@@ -50,9 +50,33 @@ bun run dev   # http://localhost:3000/mcp
 bun test
 ```
 
-Without loaded homes, it uses made-up ones and says so.
+It starts with no homes. Put a [RentCast key](https://app.rentcast.io/app/api) in `.env` as `RENTCAST_API_KEY`, and you can search any US city or ZIP. Each new place uses one of 50 free calls a month.
 
-- **Use it in ChatGPT:** [docs/DEPLOY.md](docs/DEPLOY.md)
+## Put it online
+
+You need a server with Docker and a Cloudflare Tunnel whose container is on a Docker network named `tunnel-net`. Leave about 1.5 GB of memory free.
+
+1. **Start it.** Fill in `.env`. The file says what each setting does.
+   ```sh
+   git clone https://github.com/C0ldSmi1e/dream-house && cd dream-house
+   cp .env.example .env && chmod 600 .env
+   docker compose up -d --build
+   ```
+2. **Load the Bay Area and Chicago area.** Skip this to search other places only. To load them, [build the homes](docs/SYSTEM_DESIGN.md#6-database), or copy a `dream-house.db` you already have:
+   ```sh
+   docker compose stop app
+   docker compose run --rm -T app sh -c 'cat > data/dream-house.db' < dream-house.db
+   docker compose up -d
+   docker logs dream-house | grep homes   # such as "16830 real homes"
+   ```
+3. **Connect the tunnel.** Add a hostname that points to `http://dream-house:3000`. `https://<hostname>/health` should say `ok`. Keep Cloudflare Access, Bot Fight Mode and AI bot blocking off for it, because they can block ChatGPT.
+4. **Connect ChatGPT.** In [Plugins](https://chatgpt.com/plugins), choose **+**, then **Add custom MCP server**. Enter `https://<hostname>/mcp`, with no authentication.
+
+**To update:** run `git pull && docker compose up -d --build`. Then select **Refresh** on the plugin in ChatGPT, and start a new chat.
+
+**Good to know**
+- Keep the RentCast key on one machine. Each machine counts its own calls, so two could go past the free ones.
+- There is no login. Anyone with the link can use up your free calls. Loaded places keep working.
 
 ## How it works
 

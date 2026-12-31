@@ -1,67 +1,10 @@
-/** Turns listings and public records into home profiles. Pure functions. */
+/** Turns a listing, its public record and what is around it into a home profile. Pure functions. */
 import { FEATURES, type Deal, type Fact, type Feature, type Home } from "../core/types.ts";
-import { areaAt } from "./areas.ts";
-import type { Surroundings } from "./maps.ts";
-import { isFresh, Listing, type ListingPage } from "./rentcast.ts";
-import type { Facts } from "./records.ts";
-
-export type Offer = { deal: Deal; area: string; listing: Listing };
-export type Record = { source: string; facts: Facts };
-export type Around = Surroundings & { release: string; lowFloodRisk: boolean | null; checkedOn: string };
-
-/** The usable listings from all saved pages, and why the others were left out. */
-export function pickListings(pages: { deal: Deal; page: ListingPage }[]) {
-  const skipped = { unreadable: 0, "outside the areas": 0, "empty land": 0, "not seen lately": 0, "not a whole home": 0 };
-  const newest = new Map<string, Offer & { fetchedAt: string; group: string }>();
-  const latestFetch = new Map<string, string>();
-
-  for (const { deal, page: { fetchedAt, place, listings } } of pages) {
-    for (const row of listings) {
-      const { data: listing } = Listing.safeParse(row);
-      if (!listing) { skipped.unreadable++; continue; }
-      const area = listing.latitude != null && listing.longitude != null
-        ? areaAt(listing.latitude, listing.longitude)?.name ?? place : place;
-      if (!area) { skipped["outside the areas"]++; continue; }
-      if (listing.propertyType === "Land") { skipped["empty land"]++; continue; }
-
-      // A live search covers one place, so it says nothing about the rest of its area.
-      const group = `${deal} ${place ?? area}`;
-      if (fetchedAt > (latestFetch.get(group) ?? "")) latestFetch.set(group, fetchedAt);
-      const key = `${deal} ${listing.id}`;
-      if (fetchedAt >= (newest.get(key)?.fetchedAt ?? "")) newest.set(key, { deal, area, listing, fetchedAt, group });
-    }
-  }
-
-  const fresh = [...newest.values()].filter(({ group, listing }) =>
-    listing.status === "Active" && isFresh(listing.lastSeenDate, latestFetch.get(group)!));
-  skipped["not seen lately"] = newest.size - fresh.length;
-  const whole = wholeHomes(fresh);
-  skipped["not a whole home"] = fresh.length - whole.length;
-  return { offers: whole.map(({ deal, area, listing }): Offer => ({ deal, area, listing })), skipped };
-}
-
-/**
- * Leaves out what isn't a whole home:
- * - Parking spots and shares of a holiday flat, at a tiny part of the usual price in their ZIP.
- * - Single rooms, which are tiny, or rent for far too little for the beds listed, because those are the whole building's.
- */
-function wholeHomes<T extends Offer>(offers: T[]): T[] {
-  const perBed = ({ listing }: Offer) => listing.price / Math.max(1, listing.bedrooms ?? 1);
-  const usual = new Map([...Map.groupBy(offers, zipOf)].map(([zip, here]) =>
-    [zip, here.length < 5 ? null : { price: middle(here.map((o) => o.listing.price)), perBed: middle(here.map(perBed)) }]));
-  return offers.filter((o) => {
-    if (o.listing.squareFootage && o.listing.squareFootage < SMALLEST_SQFT) return false;
-    const here = usual.get(zipOf(o));
-    if (!here) return true;
-    return o.listing.price >= here.price * 0.1 && (o.deal === "buy" || perBed(o) >= here.perBed * 0.25);
-  });
-}
-
-const zipOf = ({ deal, listing }: Offer) => `${deal} ${listing.zipCode}`;
-const middle = (values: number[]) => values.sort((a, b) => a - b)[Math.floor(values.length / 2)]!;
+import type { Around } from "./around/find-around.ts";
+import type { Offer } from "./listings.ts";
+import type { HomeRecord } from "./records/find-records.ts";
 
 const UNKNOWN: Fact = { value: "unknown", source: null, asOf: null };
-const SMALLEST_SQFT = 150;
 const OLD_BEFORE = 1940;
 const NEW_FROM = 2000;
 const BIG_YARD_SQFT = 4_000;
@@ -75,7 +18,7 @@ const TYPES: { [type: string]: Home["type"] } = {
 };
 
 /** Listing first for size, beds and year. Records fill the gaps and add the features. */
-export function buildHome({ deal, area, listing }: Offer, record: Record | null, around: Around | null): Home {
+export function buildHome({ deal, area, listing }: Offer, record: HomeRecord | null, around: Around | null): Home {
   const asOf = listing.lastSeenDate.slice(0, 10);
   const facts = Object.fromEntries(FEATURES.map((f): [Feature, Fact] =>
     [f, UNKNOWN])) as Home["facts"];

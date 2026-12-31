@@ -3,10 +3,9 @@ import { MapPin } from "lucide-react";
 import { useEffect, useState } from "react";
 import { type HomeSummary, PicturesResult } from "../core/types.ts";
 import { call } from "./host.ts";
-import { HouseDrawing } from "./house-drawing.tsx";
 
-/** Homes without a location are the made-up ones, so we draw them. */
-export type Pictures = PicturesResult | "loading" | "failed" | "drawings";
+/** "none" when no home has a location to look up. */
+export type Pictures = PicturesResult | "loading" | "failed" | "none";
 
 /** One request for all homes on screen, because Google and USDA pictures can't be mixed. */
 export function usePictures(app: App, homes: HomeSummary[]): Pictures {
@@ -20,18 +19,17 @@ export function usePictures(app: App, homes: HomeSummary[]): Pictures {
       .then((pictures) => { if (current) setFound({ ids, pictures }); });
     return () => { current = false; };
   }, [ids]);
-  if (!ids) return "drawings";
+  if (!ids) return "none";
   return found?.ids === ids ? found.pictures : "loading";
 }
 
 /** The front and the lot. Only what we have, and never another home's picture. */
 export function HomePictures({ home, pictures }: { home: HomeSummary; pictures: Pictures }) {
-  if (pictures === "drawings") return <HouseDrawing home={home} />;
   if (pictures === "loading") return <span className="photo wide loading" />;
-  const mine = pictures === "failed" ? undefined : pictures.homes.find((p) => p.id === home.id);
-  if (!mine?.above) return <span className="photo wide none">No picture</span>;
+  const mine = typeof pictures === "object" && pictures.homes.find((p) => p.id === home.id);
+  if (!mine || !mine.above) return <span className="photo wide none">No picture</span>;
   // USDA has no street pictures at all, so its lot picture gets the room. Google's own has a marker already.
-  if (pictures !== "failed" && pictures.source === "USDA") {
+  if (pictures.source === "USDA") {
     return (
       <div className="pinned">
         <Photo wide url={mine.above} alt={`${home.address} from above`} />
@@ -58,9 +56,8 @@ function Photo({ url, alt, wide }: { url: string; alt: string; wide?: boolean })
 export function Credit({ pictures }: { pictures: Pictures }) {
   return (
     <p className="quiet">
-      {pictures === "drawings" ? "Drawings. "
-        : pictures === "failed" ? "Pictures didn't load. "
-        : pictures !== "loading" && <>{pictures.source === "USDA" && "Photos from above: "}<span translate="no" className="source">{pictures.source}</span>. </>}
+      {pictures === "failed" && "Pictures didn't load. "}
+      {typeof pictures === "object" && <>{pictures.source === "USDA" && "Photos from above: "}<span translate="no" className="source">{pictures.source}</span>. </>}
       Small pictures are examples.
     </p>
   );

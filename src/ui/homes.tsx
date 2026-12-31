@@ -1,7 +1,7 @@
 import type { App } from "@modelcontextprotocol/ext-apps/react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { type PartialCriteria, SearchResult } from "../core/types.ts";
+import { HOMES_PER_PAGE, type PartialCriteria, SearchResult } from "../core/types.ts";
 import { LABELS, Ranking } from "./features.tsx";
 import { bedRange, count, LOOSENED, money, wanted } from "./format.ts";
 import { HomeCard } from "./home-card.tsx";
@@ -9,8 +9,6 @@ import { Credit, usePictures } from "./home-pictures.tsx";
 import { call, type Picking, tellChatGPT, useRun, useTop } from "./host.ts";
 import { Problem } from "./problem.tsx";
 import { useDetails } from "./use-details.tsx";
-
-const PAGE = 8;
 
 export type Found = { criteria: PartialCriteria; result: SearchResult; offset?: number; title?: string };
 type Props = { app: App; start: Found; picking?: Picking; children?: ReactNode };
@@ -66,11 +64,11 @@ export function Homes({ app, start, picking, children }: Props) {
           </li>
         ))}
       </ul>
-      {result.total > PAGE && (
+      {result.total > HOMES_PER_PAGE && (
         <div className="row">
-          <button className="icon" aria-label="Previous homes" disabled={busy || !offset} onClick={() => search(criteria, offset - PAGE)}><ChevronLeft size={20} /></button>
-          <button className="icon" aria-label="More homes" disabled={busy || offset + PAGE >= result.total} onClick={() => search(criteria, offset + PAGE)}><ChevronRight size={20} /></button>
-          <span className="quiet">{offset + 1} to {Math.min(offset + PAGE, result.total)} of {count(result.total, "home")}</span>
+          <button className="icon" aria-label="Previous homes" disabled={busy || !offset} onClick={() => search(criteria, offset - HOMES_PER_PAGE)}><ChevronLeft size={20} /></button>
+          <button className="icon" aria-label="More homes" disabled={busy || offset + HOMES_PER_PAGE >= result.total} onClick={() => search(criteria, offset + HOMES_PER_PAGE)}><ChevronRight size={20} /></button>
+          <span className="quiet">{offset + 1} to {Math.min(offset + HOMES_PER_PAGE, result.total)} of {count(result.total, "home")}</span>
         </div>
       )}
       <Credit pictures={pictures} />

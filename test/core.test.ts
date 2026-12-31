@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "bun:test";
-import { choosePair, learnTaste, MAX_PICKS, rankWants } from "../src/core/learn.ts";
+import { nextPair } from "../src/core/learn.ts";
 import { findChoices, matchPercent, searchHomes } from "../src/core/search.ts";
-import { FEATURES, type Feature, type Home, type Pick } from "../src/core/types.ts";
+import { FEATURES, type Feature, type Home, MAX_PICKS, type Pick } from "../src/core/types.ts";
 
 type Facts = Partial<Record<Feature, "yes" | "no" | "unknown">>;
 
@@ -107,7 +107,7 @@ test("pairs show homes near the budget when there are enough", () => {
   const sides: Facts[] = [{ garage: "yes" }, { basement: "yes" }];
   const cheap = sides.map((f) => home(f, { price: 100_000 }));
   const near = Array.from({ length: 100 }, (_, i) => home(sides[i % 2], { price: 400_000 + i }));
-  const pick = (homes: Home[]) => choosePair(homes, { deal: "buy", priceMax: 500_000 }, [], learnTaste(homes, []));
+  const pick = (homes: Home[]) => nextPair(homes, { deal: "buy", priceMax: 500_000 }, [], []).pair;
   assert.ok(near.some((h) => h.id === pick([cheap[0]!, ...near, cheap[1]!])!.a));
   assert.equal(pick(cheap)!.a, cheap[0]!.id);
 });
@@ -116,7 +116,7 @@ test("taps teach wants, and what the person set stays first", () => {
   const a = home({ enclosed_porch: "yes" });
   const b = home({ garage: "yes" });
   const picks: Pick[] = [{ kind: "homes", a: a.id, b: b.id, answer: "a" }];
-  const wants = (typed: Feature[]) => rankWants(learnTaste([a, b], picks), { wants: typed });
+  const wants = (typed: Feature[]) => nextPair([a, b], { wants: typed }, picks, []).wants;
   assert.deepEqual(wants([]), ["enclosed_porch"]);
   assert.deepEqual(wants(["garage"]), ["garage", "enclosed_porch"]);
 });
@@ -125,7 +125,7 @@ test("never learns both older and newer", () => {
   const old = home({ older_home: "yes" });
   const fresh = home({ newer_home: "yes" });
   const both: Pick = { kind: "homes", a: old.id, b: fresh.id, answer: "both" };
-  const wants = (picks: Pick[], set: Feature[] = []) => rankWants(learnTaste([old, fresh], picks), { wants: set });
+  const wants = (picks: Pick[], set: Feature[] = []) => nextPair([old, fresh], { wants: set }, picks, []).wants;
   assert.deepEqual(wants([both]), []);
   assert.ok(!wants([both, { ...both, answer: "b" }]).includes("older_home"));
   assert.deepEqual(wants([both], ["older_home"]), ["older_home"]);
@@ -138,7 +138,7 @@ test("pairs never repeat, skip Musts and features no home has, and end", () => {
   const criteria = { deal: "buy" as const, musts: ["garage" as const] };
   const picks: Pick[] = [];
   for (;;) {
-    const pair = choosePair(homes, criteria, picks, learnTaste(homes, picks));
+    const { pair } = nextPair(homes, criteria, picks, []);
     if (!pair) break;
     picks.push({ ...pair, answer: "a" });
     assert.ok(picks.length <= MAX_PICKS);

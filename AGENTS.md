@@ -14,7 +14,7 @@ Dream House is a ChatGPT plugin that finds real US homes. People react to pictur
 1. **Simplest thing that works.** Build what the task needs and nothing more. Prefer deleting to adding.
 2. **One job per part.** Logic is pure functions. Network and database stay at the edges.
 3. **Solve the general case.** Never hard-code for a sample city, home or demo.
-4. **Never fake it.** Unknown stays unknown, errors are visible, and made-up homes are labeled.
+4. **Never fake it.** Unknown stays unknown, errors are visible, and made-up homes stay in tests.
 5. **Prove it works.** Run it, test what could break, and say what you didn't check.
 6. **Check the docs, not your memory.** ChatGPT plugins change often.
 7. **Write for people.** Clear names, short docs, small PRs. Lead with the point.
@@ -34,7 +34,7 @@ Dream House is a ChatGPT plugin that finds real US homes. People react to pictur
 | Command | Does |
 |---|---|
 | `bun install` | Installs everything |
-| `bun run dev` | Builds the screen, then runs the server on port 3000 |
+| `bun run dev` | Builds the screen, then runs the server on port 3000 with the homes in `data/`. After changing the screen, run it again |
 | `bun test` | Runs every `*.test.ts` in `test/` |
 | `bun run check` | Checks types |
 | `bun src/loader/build-homes.ts` | Rebuilds the homes from saved listings, with no RentCast calls |
@@ -43,9 +43,8 @@ Dream House is a ChatGPT plugin that finds real US homes. People react to pictur
 ## Resources
 
 - [Product design](docs/PRODUCT_DESIGN.md): what we build and why. Read before changing what users see.
-- [System design](docs/SYSTEM_DESIGN.md): parts, tools, data and build order. Read before writing code.
-- [ChatGPT test](docs/CHATGPT_TEST.md): what to try in ChatGPT, and what to look for.
-- [Deploy](docs/DEPLOY.md): how to put the plugin online with real homes.
+- [System design](docs/SYSTEM_DESIGN.md): parts, where the code is, tools and data. Read before writing code.
+- [Put it online](README.md#put-it-online): the server, Cloudflare and ChatGPT.
 - [ChatGPT plugin docs](https://developers.openai.com/plugins): [tools](https://developers.openai.com/plugins/plan/tools), [UI](https://developers.openai.com/plugins/build/chatgpt-ui), [testing](https://developers.openai.com/plugins/deploy/connect-chatgpt)
 - [RentCast docs](https://developers.rentcast.io/reference/property-listings-schema): listing fields
 - [Clickable mockup](https://claude.ai/artifact/BzyGDVLt62GXFi56dUC4st): how it should feel. Its homes are made up.

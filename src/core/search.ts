@@ -1,7 +1,10 @@
 import {
-  type Choices, type Criteria, FEATURES, type Feature, type Home, type HomeSummary, LOOSENABLE, type Loosenable, type NotLoaded, type PartialCriteria,
-  type PlaceResult, type SearchResult,
+  type Choices, type Criteria, FEATURES, type Feature, type Home, type HomeSummary, HOMES_PER_PAGE, LOOSENABLE, type Loosenable,
+  type NotLoaded, type PartialCriteria, type PlaceResult, type SearchResult,
 } from "./types.ts";
+
+/** Cities compared in one answer */
+const MAX_CITIES = 10;
 
 /** How far a home is from a filter, as a share of it. 0 means it fits. */
 function miss(home: Home, c: PartialCriteria, filter: Loosenable): number {
@@ -27,9 +30,13 @@ const missed = (home: Home, c: PartialCriteria) => LOOSENABLE.filter((f) => miss
 const distance = (home: Home, c: PartialCriteria) =>
   LOOSENABLE.reduce((sum, f) => sum + miss(home, c, f), 0);
 
+/** Homes for the chosen deal and places, before any other filter. */
+const candidates = (homes: Home[], { deal, places = [] }: PartialCriteria) =>
+  homes.filter((h) => (!deal || h.deal === deal) && (!places.length || places.some((p) => isIn(h, p))));
+
 /** Homes that fit. If none do, the closest ones, and which filters had to give. */
 export function findHomes(homes: Home[], c: PartialCriteria): { homes: Home[]; relaxed: Loosenable[] } {
-  const inPlace = homes.filter((h) => (!c.deal || h.deal === c.deal) && inPlaces(h, c.places));
+  const inPlace = candidates(homes, c);
   const fits = inPlace.filter((h) => !missed(h, c).length);
   if (fits.length || !inPlace.length) return { homes: fits, relaxed: [] };
 
@@ -43,7 +50,7 @@ export function findHomes(homes: Home[], c: PartialCriteria): { homes: Home[]; r
 
 /** Only offers what these homes have, so no choice is a dead end by itself. */
 export function findChoices(homes: Home[], c: PartialCriteria, areas: string[]): Choices {
-  const here = homes.filter((h) => (!c.deal || h.deal === c.deal) && inPlaces(h, c.places));
+  const here = candidates(homes, c);
   const prices = here.map((h) => h.price).sort((a, b) => a - b);
   // A few extreme prices would make the slider useless.
   const at = (share: number) => prices[Math.floor(share * (prices.length - 1))]!;
@@ -89,7 +96,7 @@ export function summarize(home: Home, c: PartialCriteria): HomeSummary {
 /** Without being asked, cheapest first would open with the oddest listings. */
 const newer = (a: Home, b: Home) => (b.listedOn ?? "").localeCompare(a.listedOn ?? "");
 
-export function searchHomes(all: Home[], c: Criteria, offset = 0, notLoaded: NotLoaded = [], limit = 8): SearchResult {
+export function searchHomes(all: Home[], c: Criteria, offset = 0, notLoaded: NotLoaded = []): SearchResult {
   const found = findHomes(all, c);
   const best = found.homes
     .map((home) => ({
@@ -105,7 +112,7 @@ export function searchHomes(all: Home[], c: Criteria, offset = 0, notLoaded: Not
   return {
     total: fits.length,
     relaxed: found.relaxed,
-    homes: best.slice(offset, offset + limit).map(({ home }) => summarize(home, c)),
+    homes: best.slice(offset, offset + HOMES_PER_PAGE).map(({ home }) => summarize(home, c)),
     byPlace: byPlace(all.filter((h) => h.deal === c.deal), fits, c, notLoaded),
   };
 }
@@ -145,8 +152,6 @@ function byPlace(all: Home[], fits: Home[], c: Criteria, notLoaded: NotLoaded): 
   return [...rows.values()];
 }
 
-const MAX_CITIES = 10;
-
 function median(sorted: number[]): number | null {
   const middle = sorted.length / 2;
   const low = sorted[Math.ceil(middle) - 1];
@@ -157,4 +162,3 @@ function median(sorted: number[]): number | null {
 export const isZip = (name: string) => /^\d{5}$/.test(name);
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 export const isIn = (h: Home, name: string) => same(h.place, name) || same(h.area, name) || h.zip === name;
-const inPlaces = (h: Home, places: string[] = []) => !places.length || places.some((p) => isIn(h, p));
