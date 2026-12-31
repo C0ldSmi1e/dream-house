@@ -1,7 +1,7 @@
 import type { App } from "@modelcontextprotocol/ext-apps/react";
 import { useState } from "react";
 import { z } from "zod";
-import { Home, type HomeSummary, type PartialCriteria, SearchResult } from "../core/types.ts";
+import { FEATURES, Home, type HomeSummary, type PartialCriteria, SearchResult } from "../core/types.ts";
 import { Details, likeThis } from "./details.tsx";
 import type { Pictures } from "./home-pictures.tsx";
 import { call, goFullscreen, type useRun } from "./host.ts";
@@ -25,7 +25,9 @@ export function useDetails({ app, criteria, pictures, running: { run, busy }, fo
   const show = (summary: HomeSummary) => run(async () => {
     const { homes: [home] } = await call(app, "get_homes", { homeIds: [summary.id] }, Homes);
     if (!home) throw new Error("Home not found");
-    setOpen({ home, summary });
+    // Map facts can arrive after the card was made.
+    const has = FEATURES.filter((f) => home.facts[f].value === "yes");
+    setOpen({ home, summary: { ...summary, has } });
     await goFullscreen(app);
   });
 

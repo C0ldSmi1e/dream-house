@@ -87,6 +87,7 @@ export function Asked({ criteria: c }: { criteria: PartialCriteria }) {
     c.priceMax && `Up to ${money(c.priceMax)}`,
     bedRange(c),
     c.bathsMin && `${c.bathsMin}+ baths`,
+    c.cheapest && "Cheapest first",
     ...(c.musts ?? []).map((f) => `Must: ${LABELS[f]}`),
   ].filter(Boolean);
   return (
