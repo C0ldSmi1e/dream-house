@@ -6,12 +6,13 @@ import { findChoices, findHomes, searchHomes, summarize } from "./core/search.ts
 import {
   Criteria, type Home, NextPair, PartialCriteria, Pick, PicturesResult, type ScreenData, SearchResult,
 } from "./core/types.ts";
+import type { Homes } from "./homes.ts";
 import { PICTURE_HOSTS } from "./pictures.ts";
 
 export type ToolCall = { tool: string; ms: number; input: unknown; error?: string };
 
 type Options = {
-  homes: Home[];
+  homes: Homes;
   /** Where the homes come from, such as "These homes are made up". Shown on screen, and said by ChatGPT. */
   note: string;
   pictures: (homes: Home[]) => Promise<PicturesResult>;
@@ -33,13 +34,15 @@ const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: 
 
 export function createTools({ homes, note, pictures, screen, onCall }: Options): McpServer {
   const server = new McpServer({ name: "dream-house", version: "0.1.0" }, { instructions: INSTRUCTIONS });
-  const byId = new Map(homes.map((h) => [h.id, h]));
+  /** No place named means the prepared areas, not places others searched. */
+  const inAreas = <C extends PartialCriteria>(c: C): C => (c.places?.length ? c : { ...c, places: homes.areas });
 
   // ChatGPT caches the screen by its URI, so a changed screen needs a new one.
   const version = Bun.hash(screen).toString(16);
   const screenUri = `ui://dream-house/${version}.html`;
 
   function getHomes(ids: string[]): Home[] {
+    const byId = new Map(homes.all().map((h) => [h.id, h]));
     const unknown = ids.filter((id) => !byId.has(id));
     if (unknown.length) throw new Error(`Unknown home IDs: ${unknown.join(", ")}. Use IDs from search_homes.`);
     return ids.map((id) => byId.get(id)!);
@@ -78,7 +81,7 @@ export function createTools({ homes, note, pictures, screen, onCall }: Options):
   }, answer(
     "start_picking",
     ({ criteria, picks }: { criteria: PartialCriteria; picks: Pick[] }): ScreenData => {
-      learnTaste(homes, picks); // Refuses homes that don't exist
+      learnTaste(homes.all(), picks); // Refuses homes that don't exist
       return { view: "picking", note, criteria, picks };
     },
     () => "The picking screen is open. Let the person tap. Their criteria will follow from the screen.",
@@ -94,9 +97,10 @@ export function createTools({ homes, note, pictures, screen, onCall }: Options):
     }),
     outputSchema: SearchResult.extend({ criteria: Criteria, note: z.string() }),
     annotations: READ_ONLY,
-  }, answer("search_homes", ({ criteria, offset }: { criteria: Criteria; offset: number }) => ({
-    note, criteria, ...searchHomes(homes, criteria, offset),
-  })));
+  }, answer("search_homes", async ({ criteria, offset }: { criteria: Criteria; offset: number }) => {
+    const notLoaded = await homes.load(criteria.places ?? [], criteria.deal);
+    return { note, criteria, ...searchHomes(homes.all(), inAreas(criteria), offset, notLoaded) };
+  }));
 
   registerAppTool(server, "show_homes", {
     title: "Show homes",
@@ -130,16 +134,20 @@ export function createTools({ homes, note, pictures, screen, onCall }: Options):
     outputSchema: NextPair,
     annotations: READ_ONLY,
     _meta: { ui: { visibility: ["app"] } },
-  }, answer("next_pair", ({ criteria, picks }: { criteria: PartialCriteria; picks: Pick[] }): NextPair => {
-    const taste = learnTaste(homes, picks);
-    const pair = choosePair(homes, criteria, picks, taste);
-    const fits = findHomes(homes, criteria);
+  }, answer("next_pair", async ({ criteria: asked, picks }: { criteria: PartialCriteria; picks: Pick[] }): Promise<NextPair> => {
+    const notLoaded = asked.deal ? await homes.load(asked.places ?? [], asked.deal) : [];
+    const criteria = inAreas(asked);
+    const all = homes.all();
+    const taste = learnTaste(all, picks);
+    const pair = choosePair(all, criteria, picks, taste);
+    const fits = findHomes(all, criteria);
     return {
       pair,
       homes: pair?.kind === "homes" ? getHomes([pair.a, pair.b]).map((h) => summarize(h, criteria)) : [],
       wants: rankWants(taste, criteria),
       total: fits.relaxed.length ? 0 : fits.homes.length,
-      choices: findChoices(homes, criteria),
+      choices: findChoices(all, criteria, homes.areas),
+      notLoaded,
     };
   }));
 

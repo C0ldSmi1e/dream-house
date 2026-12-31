@@ -12,6 +12,8 @@ type Props = {
 
 export function Filters({ criteria: c, choices, change, rooms }: Props) {
   const beds = c.bedsMax === undefined ? c.bedsMin || 0 : undefined;
+  // A place they named in the chat shows too, even while its homes load.
+  const places = [...new Set([...(c.places ?? []), ...(choices?.places ?? [])])];
   return (
     <>
       <Group name="Rent or buy">
@@ -20,7 +22,7 @@ export function Filters({ criteria: c, choices, change, rooms }: Props) {
       </Group>
       <Group name="Place">
         <Chip on={!c.places?.length} tap={() => change({ places: undefined })}>Anywhere</Chip>
-        {choices?.places.map((p) => (
+        {places.map((p) => (
           <Chip key={p} on={!!c.places?.includes(p)} tap={() => change({ places: [p] })}>{p}</Chip>
         ))}
       </Group>

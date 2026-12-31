@@ -2,7 +2,7 @@
 
 How we build what [PRODUCT_DESIGN.md](PRODUCT_DESIGN.md) describes, for $0 a month in data costs.
 
-- **Stage:** design approved. Real listings match public records well enough for the free plan (section 7). The test plugin works in ChatGPT on the web with made-up homes. The first full load has 15,875 real homes (section 3). Last updated 2026-12-31.
+- **Stage:** design approved. Real listings match public records well enough for the free plan (section 7). The test plugin works in ChatGPT on the web with made-up homes. The first full load has 16,343 real homes (section 3). Last updated 2026-12-31.
 - **How to read this:** facts with links come from public docs. Section 7 has what we learned from real homes. Section 8 lists what could prove this design wrong.
 
 ## 1. Overview
@@ -57,13 +57,13 @@ flowchart TB
 
 **Two kinds of place**
 - **Prepared areas** (Bay Area and Chicago area): all sale listings, joined to public records and maps ahead of time.
-- **Anywhere else in the US:** one live RentCast call returns up to 500 real listings. We save them. These homes have basic facts only, and the rest is `unknown`.
+- **Anywhere else in the US:** one live RentCast call returns up to 500 real listings. We save them for a month. These homes have only what the listing says, and the rest is `unknown`. The same happens for a prepared area with no homes to rent or buy in that city, such as San Francisco rentals.
 
 **Rules**
 - Listings often leave out beds, baths, size or year. We store `null`, which means unknown, never 0.
 - Every fact stores its value (`yes`, `no`, `unknown`), source and date.
 - Price, status, size and bedrooms come from the listing first. Other building facts come from public records.
-- **Homes we leave out:** empty land, listings RentCast hasn't seen for 7 days, and prices under 10% of the middle price in their ZIP. Those last ones are parking spots or shares of a holiday flat.
+- **Homes we leave out:** empty land, listings RentCast hasn't seen for 7 days, prices under 10% of the middle price in their ZIP (parking spots or shares of a holiday flat), and anything under 150 sq ft (single rooms).
 - If an address could match two records, we match neither. We never guess.
 - We don't store owner names.
 
@@ -102,20 +102,20 @@ Counts come from Realtor.com, at 500 per call: Bay Area 6,919 ([San Francisco-Oa
 
 | | Bay Area sales | Bay Area rentals | Chicago sales | Chicago rentals |
 |---|---|---|---|---|
-| Homes | 5,409 | 1,000 | 7,966 | 1,500 |
-| Counties | 10 | Alameda, Santa Clara | Cook, DuPage, Will, Lake | Cook |
+| Homes | 5,409 | 1,468 | 7,966 | 1,500 |
+| Counties | 10 | Alameda, Santa Clara, San Francisco | Cook, DuPage, Will, Lake | Cook |
 | Everything seen in 7 days? | Yes | No, more exist | No, more exist | No, more exist |
 
-- The count was 37 calls after it, including two failed ones.
-- **Rentals are the weak spot.** RentCast updates them a county at a time, so the newest ones all come from one or two counties. San Francisco has none.
+- The count was 38 calls after it, including two failed ones and one live search for San Francisco rentals.
+- **Rentals are the weak spot.** RentCast updates them a county at a time, so the newest ones all come from a few counties. A live search fills in a missing city.
 - 5,357 homes matched a county record: 407 of 470 in San Francisco, and 4,950 of 8,046 in Cook County.
 
 **No surprise bills**
 - RentCast has [no hard cap](https://developers.rentcast.io/reference/billing-and-pricing) and charges [$0.20 per extra call](https://www.rentcast.io/api), so we enforce our own.
 - Every call goes through one function. It adds 1 to a counter in SQLite *before* calling and refuses at 38, which leaves 7 for live searches and 5 as a safety margin. Refused calls come off again, because RentCast [bills only successful ones](https://developers.rentcast.io/reference/billing-and-pricing). A timeout still counts. The count covers the last 31 days, which is safe for any billing date.
-- The key lives only in `.env` on the server. It never goes in git, chat, logs or a second machine.
+- The key lives only in `.env`, and only on one machine at a time, because each machine counts its own calls. The count travels inside `dream-house.db`. The key never goes in git, chat or logs.
 - Every raw response is saved. Development and tests replay saved copies and never call RentCast.
-- One search can use at most 1 live call. When they run out, we say so and offer places already loaded.
+- One search can use at most 1 live call. It gives up after 45 seconds. Live searches stop at 45 calls, and then we say so and offer places already loaded.
 - Google: we count each picture before it loads and stop at 300 of each type a day, at most 9,300 a month. Google's own [daily quota](https://developers.google.com/maps/billing-and-pricing/manage-costs) is set to 300 too, with 0 unsigned requests. After that we show USDA aerial photos.
 - Every Google picture URL is [signed](https://developers.google.com/maps/digital-signature) on our server. The key is visible in the URL, but is useless without the secret, which stays in `.env`.
 
@@ -159,7 +159,7 @@ Counts come from Realtor.com, at 500 per call: Bay Area 6,919 ([San Francisco-Oa
 | `homes[]` | `id`, `address`, `place`, `location`, `type`, `price`, `beds`, `baths`, `sqft`, `yearBuilt`, `listedOn`, `asOf`, `match`, `has` (every known feature), `lacks` and `unknown` (only Musts and wants) |
 | `byPlace[]` | `place`, `status`, `asOf`, `total`, `medianPrice`, `topMatch` |
 
-`status` is `ready`, `unknown_place` or `live_limit_reached`.
+`status` is `ready`, `unknown_place`, `live_limit_reached`, or `not_loaded` when a live search failed or a search named more than one new place. `next_pair` lists such places in `notLoaded`.
 
 A pick is `{ kind: "homes" | "features", a, b, answer: "a" | "b" | "both" | "neither" }`.
 
@@ -205,7 +205,7 @@ Someone who knows what they want skips the picking.
 ## 5. Matching and learning
 
 1. **Filter** by place, buy or rent, budget, beds, baths and Musts. Homes where a Must, or the beds or baths asked for, is `unknown` stay, but rank last and say so.
-2. **Score** each want: yes = 1, unknown = 0.5, no = 0. Wants higher in the list weigh more. The % match is the weighted average, so missing data can't look like a perfect match. With no wants, there is no percentage.
+2. **Score** each want: yes = 1, unknown = 0.5, no = 0. Wants higher in the list weigh more. The % match is the weighted average, so missing data can't look like a perfect match. Equal homes come newest listed first. With no wants, there is no percentage.
 3. **Learn:** replay all taps from the start. Picking home A raises the features only A has and lowers those only B has. "Both" raises both, and "Neither" lowers both. Undo removes the last tap.
 4. **Ask next:** choose the pair that tests the features we are least sure about.
 5. **What the user set wins.** While picking, `criteria.wants` holds only what the user typed or placed by hand. `next_pair` keeps those first, in that order, and adds learned wants after them.

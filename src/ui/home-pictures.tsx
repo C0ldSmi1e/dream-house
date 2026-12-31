@@ -27,7 +27,7 @@ export function usePictures(app: App, homes: HomeSummary[]): Pictures {
 /** The front and the lot. Only what we have, and never another home's picture. */
 export function HomePictures({ home, pictures }: { home: HomeSummary; pictures: Pictures }) {
   if (pictures === "drawings") return <HouseDrawing home={home} />;
-  if (pictures === "loading") return <span className="photo wide" />;
+  if (pictures === "loading") return <span className="photo wide loading" />;
   const mine = pictures === "failed" ? undefined : pictures.homes.find((p) => p.id === home.id);
   if (!mine?.above) return <span className="photo wide none">No picture</span>;
   // USDA has no street pictures at all, so its lot picture gets the room. Google's own has a marker already.
@@ -48,10 +48,10 @@ export function HomePictures({ home, pictures }: { home: HomeSummary; pictures: 
 }
 
 function Photo({ url, alt, wide }: { url: string; alt: string; wide?: boolean }) {
-  const [failed, setFailed] = useState(false);
-  const shape = wide ? "photo wide" : "photo";
-  if (failed) return <span className={`${shape} none`}>No picture</span>;
-  return <img className={shape} src={url} alt={alt} onError={() => setFailed(true)} />;
+  const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
+  const shape = `photo ${wide ? "wide" : ""}`;
+  if (state === "failed") return <span className={`${shape} none`}>No picture</span>;
+  return <img className={`${shape} ${state}`} src={url} alt={alt} onLoad={() => setState("ready")} onError={() => setState("failed")} />;
 }
 
 /** Says where the pictures come from, and what they are not. */

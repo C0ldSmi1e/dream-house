@@ -63,6 +63,13 @@ section > button { justify-self: start; }
 .photos { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
 .photo { display: block; width: 100%; aspect-ratio: 4 / 3; background: var(--tint); }
 .photo.wide { aspect-ratio: 2 / 1; object-fit: cover; }
+/* Only shows when it takes a while, such as a place we load for the first time. */
+.wait { animation: appear 0s 1.2s both; }
+@keyframes appear { from { visibility: hidden; } }
+.photo.loading { animation: breathe 1.4s ease-in-out infinite alternate; }
+@keyframes breathe { to { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .photo.loading { animation: none; } }
+.pinned:has(.loading) svg { display: none; }
 .pinned { position: relative; }
 /* The tip of the pin sits on the home. */
 .pinned:not(:has(.none)) svg { position: absolute; left: 50%; top: 50%; translate: -50% -92%; fill: #d5432f; stroke: #fff; stroke-width: 1.5; }

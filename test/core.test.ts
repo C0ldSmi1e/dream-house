@@ -74,6 +74,12 @@ test("places match a city, ZIP or area in any case, and unknown ones say so", ()
   assert.equal(nowhere.byPlace[0]!.status, "unknown_place");
 });
 
+test("equal homes come newest first, not cheapest first", () => {
+  const old = home({}, { listedOn: "2026-01-01", price: 100_000 });
+  const fresh = home({}, { listedOn: "2026-12-01" });
+  assert.deepEqual(ids(searchHomes([old, home({}, { listedOn: null }), fresh], { deal: "buy" }).homes).slice(0, 2), [fresh.id, old.id]);
+});
+
 test("offset pages through without repeats", () => {
   const homes = Array.from({ length: 12 }, () => home());
   const page = (offset: number) => ids(searchHomes(homes, { deal: "buy" }, offset).homes);
@@ -129,8 +135,8 @@ test("pairs never repeat, skip Musts and features no home has, and end", () => {
 
 test("offers only features the homes have, and prices for the chosen deal", () => {
   const all = [home({ garage: "yes" }), home({}, { price: 700_000 }), home({ basement: "yes" }, { deal: "rent", price: 2_000 })];
-  assert.deepEqual(findChoices(all, { deal: "buy" }).features, ["garage"]);
-  assert.deepEqual(findChoices(all, { deal: "rent" }).price, { min: 2_000, max: 2_000 });
-  assert.equal(findChoices(all, {}).price, null);
-  assert.equal(findChoices([], { deal: "buy" }).price, null);
+  assert.deepEqual(findChoices(all, { deal: "buy" }, ["Test area"]).features, ["garage"]);
+  assert.deepEqual(findChoices(all, { deal: "rent" }, ["Test area"]).price, { min: 2_000, max: 2_000 });
+  assert.equal(findChoices(all, {}, ["Test area"]).price, null);
+  assert.equal(findChoices([], { deal: "buy" }, ["Test area"]).price, null);
 });

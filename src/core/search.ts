@@ -1,5 +1,5 @@
 import {
-  type Choices, type Criteria, FEATURES, type Feature, type Home, type HomeSummary, LOOSENABLE, type Loosenable, type PartialCriteria,
+  type Choices, type Criteria, FEATURES, type Feature, type Home, type HomeSummary, LOOSENABLE, type Loosenable, type NotLoaded, type PartialCriteria,
   type PlaceResult, type SearchResult,
 } from "./types.ts";
 
@@ -42,13 +42,13 @@ export function findHomes(homes: Home[], c: PartialCriteria): { homes: Home[]; r
 }
 
 /** Only offers what these homes have, so no choice is a dead end by itself. */
-export function findChoices(homes: Home[], c: PartialCriteria): Choices {
+export function findChoices(homes: Home[], c: PartialCriteria, areas: string[]): Choices {
   const here = homes.filter((h) => (!c.deal || h.deal === c.deal) && inPlaces(h, c.places));
   const prices = here.map((h) => h.price).sort((a, b) => a - b);
   // A few extreme prices would make the slider useless.
   const at = (share: number) => prices[Math.floor(share * (prices.length - 1))]!;
   return {
-    places: [...new Set([...homes.map((h) => h.area), ...(c.places ?? [])])],
+    places: [...new Set([...areas, ...(c.places ?? [])])],
     price: c.deal && prices.length ? { min: at(0.05), max: at(0.95) } : null,
     features: FEATURES.filter((f) => here.some((h) => h.facts[f].value === "yes")),
   };
@@ -86,7 +86,10 @@ export function summarize(home: Home, c: PartialCriteria): HomeSummary {
   };
 }
 
-export function searchHomes(all: Home[], c: Criteria, offset = 0, limit = 8): SearchResult {
+/** Cheapest first would open with the oddest listings. */
+const newer = (a: Home, b: Home) => (b.listedOn ?? "").localeCompare(a.listedOn ?? "");
+
+export function searchHomes(all: Home[], c: Criteria, offset = 0, notLoaded: NotLoaded = [], limit = 8): SearchResult {
   const found = findHomes(all, c);
   const best = found.homes
     .map((home) => ({
@@ -96,18 +99,18 @@ export function searchHomes(all: Home[], c: Criteria, offset = 0, limit = 8): Se
       match: matchPercent(home, c.wants) ?? 0,
     }))
     .sort((a, b) =>
-      a.far - b.far || a.unsure - b.unsure || b.match - a.match || a.home.price - b.home.price);
+      a.far - b.far || a.unsure - b.unsure || b.match - a.match || newer(a.home, b.home) || a.home.price - b.home.price);
 
   const fits = found.relaxed.length ? [] : found.homes;
   return {
     total: fits.length,
     relaxed: found.relaxed,
     homes: best.slice(offset, offset + limit).map(({ home }) => summarize(home, c)),
-    byPlace: byPlace(all, fits, c),
+    byPlace: byPlace(all.filter((h) => h.deal === c.deal), fits, c, notLoaded),
   };
 }
 
-function byPlace(all: Home[], fits: Home[], c: Criteria): PlaceResult[] {
+function byPlace(all: Home[], fits: Home[], c: Criteria, notLoaded: NotLoaded): PlaceResult[] {
   const asked = c.places?.length ? c.places : [...new Set(all.map((h) => h.area))];
   const rows = new Map<string, PlaceResult>();
   const best = new Map([...Map.groupBy(fits, (h) => h.place)].map(([place, homes]) =>
@@ -121,7 +124,7 @@ function byPlace(all: Home[], fits: Home[], c: Criteria): PlaceResult[] {
     const here = all.filter((h) => isIn(h, name));
     if (!here.length) {
       rows.set(name, {
-        place: name, status: "unknown_place", asOf: null, total: 0, medianPrice: null, topMatch: null,
+        place: name, status: notLoaded.find((p) => p.place === name)?.status ?? "unknown_place", asOf: null, total: 0, medianPrice: null, topMatch: null,
       });
     }
     // An area is broken down into its cities, so they can be compared.
@@ -151,7 +154,7 @@ function median(sorted: number[]): number | null {
   return low === undefined || high === undefined ? null : (low + high) / 2;
 }
 
-const isZip = (name: string) => /^\d{5}$/.test(name);
+export const isZip = (name: string) => /^\d{5}$/.test(name);
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
-const isIn = (h: Home, name: string) => same(h.place, name) || same(h.area, name) || h.zip === name;
+export const isIn = (h: Home, name: string) => same(h.place, name) || same(h.area, name) || h.zip === name;
 const inPlaces = (h: Home, places: string[] = []) => !places.length || places.some((p) => isIn(h, p));

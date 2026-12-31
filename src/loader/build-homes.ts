@@ -43,10 +43,11 @@ for (const { state, county, source } of RECORDS) {
 }
 
 const around = new Map<Offer, Around>();
-const places = [...Map.groupBy(offers, (offer) => offer.area)].map(([name, here]) => ({
-  area: AREAS.find((area) => area.name === name)!,
-  homes: here.map((offer) => ({ offer, point: { lat: offer.listing.latitude!, lon: offer.listing.longitude! } })),
-}));
+const places = AREAS.map((area) => ({
+  area,
+  homes: offers.filter((offer) => offer.area === area.name)
+    .map((offer) => ({ offer, point: { lat: offer.listing.latitude!, lon: offer.listing.longitude! } })),
+})).filter(({ homes }) => homes.length);
 const release = await latestRelease();
 const checkedOn = new Date().toISOString().slice(0, 10);
 for (const { area, homes } of places) {

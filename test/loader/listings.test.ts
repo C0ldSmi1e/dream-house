@@ -66,6 +66,7 @@ test("only current, whole homes in the two areas are kept, once each", () => {
       listing(),
       ...[1, 2, 3, 4].map((n) => listing({ id: `near-${n}` })),
       listing({ id: "parking", price: 20_000 }),
+      listing({ id: "room", squareFootage: 88 }),
       listing({ id: "lot", propertyType: "Land" }),
       listing({ id: "gone", lastSeenDate: "2026-12-01T00:00:00.000Z" }),
       listing({ id: "austin", latitude: 30.27, longitude: -97.74 }),
@@ -75,7 +76,7 @@ test("only current, whole homes in the two areas are kept, once each", () => {
   assert.deepEqual(offers.map((o) => o.listing.id), ["12-Oak-St", "near-1", "near-2", "near-3", "near-4"]);
   assert.equal(offers[0]!.listing.price, 400_000, "the newest copy wins");
   assert.equal(offers[0]!.area, "Chicago area");
-  assert.deepEqual(Object.values(skipped), [1, 1, 1, 1, 1]);
+  assert.deepEqual(Object.values(skipped), [1, 1, 1, 1, 2]);
 });
 
 test("the listing comes first, records fill gaps, and the rest stays unknown", () => {

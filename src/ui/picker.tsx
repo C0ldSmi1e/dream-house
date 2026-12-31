@@ -81,6 +81,10 @@ export function Picker({ app, start, startPicks, fullscreen }: Props) {
 
   const problem = <Problem retry={retry} />;
 
+  const places = said.places ?? [];
+  const missing = next?.notLoaded ?? [];
+  const noHomes = missing.length > 0 && places.every((place) => missing.some((m) => m.place === place));
+
   if (view === "start" || (!fullscreen && !inChat)) {
     const started = picks.length > 0;
     return (
@@ -88,7 +92,15 @@ export function Picker({ app, start, startPicks, fullscreen }: Props) {
         <h2>{started ? "Your picks so far" : "What feels like home?"}</h2>
         {started ? <Ranking features={[...musts, ...wants]} /> : <Filters criteria={said} choices={next?.choices} change={change} />}
         {problem}
-        <button className="main" disabled={busy || !said.deal || !next} onClick={begin}>{started ? "Continue" : "Start"}</button>
+        {busy && !!places.length && <p className="quiet wait" role="status">Finding homes in {places.join(" and ")}</p>}
+        {!busy && missing.map(({ place, status }) => (
+          <p key={place} role="alert">
+            {status === "live_limit_reached" ? `We can't add ${place} until next month. Try another place.` : <>
+              Homes in {place} didn't load. <button onClick={() => load(said, picks)}>Try again</button>
+            </>}
+          </p>
+        ))}
+        <button className="main" disabled={busy || !said.deal || !next || noHomes} onClick={begin}>{started ? "Continue" : "Start"}</button>
       </section>
     );
   }
