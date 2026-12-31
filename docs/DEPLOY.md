@@ -17,33 +17,38 @@ Fill in `.env` yourself, and never commit it:
 | Setting | Needed? |
 |---|---|
 | `GOOGLE_MAPS_KEY`, `GOOGLE_MAPS_SECRET` | Both or neither. Without them, homes show free USDA aerial photos and no street view |
-| `RENTCAST_API_KEY` | For live searches outside the Bay Area and Chicago area. Without it, those say the place isn't loaded |
+| `RENTCAST_API_KEY` | Leave it empty until step 2.5. For live searches outside the Bay Area and Chicago area. Without it, those say the place isn't loaded |
 | `RENTCAST_MONTHLY_CALLS` | Optional. Live searches stop here, 45 by default. Calls past 50 cost $0.20 each, so 150 means at most $20 a month |
 
-Leave about 1.5 GB of memory free. The first start spends about a minute preparing public maps, and each new place reads them for a few seconds.
+Leave about 1.5 GB of memory free. The first start with the RentCast key spends about a minute preparing public maps, and each new place reads them for a few seconds.
 
 After changing `.env`, run `docker compose up -d` again.
 
 ## 2. Load the real homes
 
-The homes are in one file, built on your Mac. Copying it costs no RentCast calls, and it carries the call count along.
+The homes and the RentCast call count are in one file on your Mac. Copying it uses no calls.
 
-1. On the Mac, copy it to the server:
+1. **Take the key off the Mac.** Empty `RENTCAST_API_KEY` in `test-plugin/.env` and `matching-test/.env`, both in `~/dream-house`. Then restart or stop the test plugin. Otherwise a search there could miss the copy's count. Until ChatGPT uses the new server, new cities won't load.
+2. On the Mac, make a safe copy and send it to the server:
    ```sh
-   scp ~/dream-house/real-homes/data/dream-house.db <server>:dream-house/
+   cd ~/dream-house/test-plugin/data
+   sqlite3 dream-house.db ".backup dream-house-copy.db"
+   scp dream-house-copy.db <server>:dream-house/dream-house.db
    ```
-2. On the server, in the `dream-house` folder, put it in the app's volume and restart:
+3. On the server, in the `dream-house` folder, put it in the app's volume:
    ```sh
+   docker compose stop app
    docker compose run --rm -T app sh -c 'cat > data/dream-house.db' < dream-house.db
-   docker compose restart app
+   docker compose up -d
    ```
-3. Check the log. It should say `16333 real homes`, or more after live searches:
+4. Check the log:
    ```sh
    docker logs dream-house | grep homes
    ```
-   "No homes loaded, so using made-up ones" means the file isn't in place.
+   The last line should say `16830 real homes`, or more if you searched new cities. "No homes loaded, so using made-up ones" means the file isn't in place.
+5. Now put the RentCast key in the server's `.env`, and run `docker compose up -d`. It prepares public maps for about a minute.
 
-**Use the RentCast key on one machine only.** Each machine keeps its own count, so two could pass the 50 free calls and cost money. The first load used 38, and live search stops at 45 by default. That leaves 7 new places until late January 2027.
+**Keep the key on the server only.** Each machine keeps its own count, so two could pass the 50 free calls and cost money. 39 calls were used by 2026-12-31, and live search stops at 45 by default. That leaves 6 new places until late January 2027.
 
 ## 3. Connect Cloudflare
 
@@ -76,6 +81,6 @@ Then open the plugin in ChatGPT, select **Refresh**, and start a new chat. Old c
 
 ## Before you share the link
 
-- **Live searches are shared.** Anyone with the link can use up the 7 new places. The Bay Area and Chicago area keep working. To save the places for yourself, leave out the RentCast key until you record.
+- **Live searches are shared.** Anyone with the link can use up the 6 new places. The Bay Area and Chicago area keep working. To save the places for yourself, leave out the RentCast key until you record.
 - **Turn off the log.** `LOG_CALLS: "1"` in `compose.yaml` records what people type. Set it to `"0"`, then run `docker compose up -d`.
 - **Check the Google caps** if you added the key: 300 signed requests a day for each of the two APIs, and 0 unsigned.
