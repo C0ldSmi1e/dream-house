@@ -7,7 +7,7 @@ import { openStore, readHomes } from "./store.ts";
 import { makeTestHomes, TEST_NOTE } from "./test-homes.ts";
 import { createTools, type ToolCall } from "./tools.ts";
 
-const REAL_NOTE = "These are real listings, last seen on each home's asOf date. Some may be gone by now.";
+const REAL_NOTE = "Real listings. Some may be gone by now, so check when each was last seen.";
 
 // Read once. Restart the server after a load.
 const real = readHomes(openStore(DATA_DIR));

@@ -22,7 +22,7 @@ type Options = {
 
 const INSTRUCTIONS = `Dream House helps people find a US home to buy or rent.
 - Unsure what they want? Call start_picking, don't ask many questions.
-- They know? Call search_homes, then show_homes once with the best IDs.
+- They know? search_homes, then show_homes once with the best IDs.
 - Send all criteria every time, starting from the newest, including the screen's.
 - They change something while picking? Call start_picking with the change and their picks.
 - Only mention homes the tools return, and their note.
