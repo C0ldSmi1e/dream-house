@@ -2,7 +2,7 @@
 
 How we build what [PRODUCT_DESIGN.md](PRODUCT_DESIGN.md) describes, for $0 a month in data costs.
 
-- **Stage:** design approved. Real listings match public records well enough for the free plan (section 7). The test plugin works in ChatGPT on the web with made-up homes. The loader is built and replaces them once it has run. Last updated 2026-12-31.
+- **Stage:** design approved. Real listings match public records well enough for the free plan (section 7). The test plugin works in ChatGPT on the web with made-up homes. The first full load has 15,875 real homes (section 3). Last updated 2026-12-31.
 - **How to read this:** facts with links come from public docs. Section 7 has what we learned from real homes. Section 8 lists what could prove this design wrong.
 
 ## 1. Overview
@@ -97,6 +97,18 @@ One account, 50 calls a month. [The terms](https://www.rentcast.io/terms-api) (s
 | Never used, safety margin | 5 |
 
 Counts come from Realtor.com, at 500 per call: Bay Area 6,919 ([San Francisco-Oakland](https://fred.stlouisfed.org/series/ACTLISCOU41860) plus [San Jose](https://fred.stlouisfed.org/series/ACTLISCOU41940)) and [Cook County](https://fred.stlouisfed.org/data/ACTLISCOU17031) 8,403. RentCast can't search by county, so we search one circle per area: 40 miles for the Bay Area, 25 for Chicago. Its own totals look far too high, so we don't rely on them. Results come newest-seen first, and we stop at homes not seen for 7 days. If the calls run out first, we keep the freshest homes.
+
+**First full load, 2026-12-31**
+
+| | Bay Area sales | Bay Area rentals | Chicago sales | Chicago rentals |
+|---|---|---|---|---|
+| Homes | 5,409 | 1,000 | 7,966 | 1,500 |
+| Counties | 10 | Alameda, Santa Clara | Cook, DuPage, Will, Lake | Cook |
+| Everything seen in 7 days? | Yes | No, more exist | No, more exist | No, more exist |
+
+- The count was 37 calls after it, including two failed ones.
+- **Rentals are the weak spot.** RentCast updates them a county at a time, so the newest ones all come from one or two counties. San Francisco has none.
+- 5,357 homes matched a county record: 407 of 470 in San Francisco, and 4,950 of 8,046 in Cook County.
 
 **No surprise bills**
 - RentCast has [no hard cap](https://developers.rentcast.io/reference/billing-and-pricing) and charges [$0.20 per extra call](https://www.rentcast.io/api), so we enforce our own.
@@ -248,7 +260,7 @@ The ChatGPT answers are from one run on 2026-12-31, on the web, with one model a
 
 | Question | How we find out |
 |---|---|
-| How many current listings are there, and do they fit the 50 calls? | The first full load |
+| How many current listings are there, and do they fit the 50 calls? | Bay Area sales fit. Chicago sales and all rentals have more than we can load (section 3) |
 | Does ChatGPT repeat the criteria correctly? | Yes, in every search we tried |
 | Do read-only tools run without approval prompts? | Yes |
 | What happens when someone types while picking is fullscreen? | It works. The new screen replaces the old one, which keeps its taps in the chat |
