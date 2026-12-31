@@ -47,7 +47,7 @@ flowchart TB
 | Need | Source | Cost |
 |---|---|---|
 | Current listings: price, beds, baths, size, year | [RentCast](https://developers.rentcast.io/reference/property-listings-schema) | 50 calls a month free |
-| Chicago area: porch, garage, basement, fireplace, central air | [Cook County](https://catalog.data.gov/dataset/assessor-single-and-multi-family-improvement-characteristics) ([field list](https://ryanzomorrodi.github.io/PA470/posts/cook_part_1/index.html)) | Free |
+| Chicago area: enclosed porch, garage, basement, fireplace, central air | [Cook County](https://catalog.data.gov/dataset/assessor-single-and-multi-family-improvement-characteristics) ([field list](https://ryanzomorrodi.github.io/PA470/posts/cook_part_1/index.html)) | Free |
 | San Francisco: some property characteristics. Exact fields not checked | [City tax rolls](https://catalog.data.gov/dataset/assessor-historical-secured-property-tax-rolls) | Free |
 | Yard size, estimated as lot minus building | Listing lot size and [Overture building outlines](https://docs.overturemaps.org/guides/buildings) | Free |
 | Nearby shops, cafes, parks and trains | [Overture Maps](https://docs.overturemaps.org/guides/places) | Free |
@@ -66,8 +66,8 @@ flowchart TB
 - We don't store owner names.
 
 **What each area can show**
-- **Chicago area:** the richest home features. We found no pool or deck field. Condos have [separate records](https://catalog.data.gov/dataset/assessor-residential-condominium-unit-characteristics), so they may show fewer features.
-- **Bay Area:** mostly price, size, age, yard and what is nearby. Free San Francisco records cover only about [645](https://fred.stlouisfed.org/data/ACTLISCOU6075) of 6,919 listings. [Alameda County](https://acgovd.alamedacountyca.gov/assessor/resources/records.htm) sells its records, and we found no free file for the other counties.
+- **Chicago area:** the richest home features. Records only list *enclosed* porches, so a home marked "None" may still have an open one. We found no pool or deck field. Condos have [separate records](https://catalog.data.gov/dataset/assessor-residential-condominium-unit-characteristics), so they may show fewer features.
+- **Bay Area:** mostly price, size, age, yard and what is nearby. San Francisco lists stories for 99% of houses, but bedrooms for only 47%. Its records cover only about [645](https://fred.stlouisfed.org/data/ACTLISCOU6075) of 6,919 listings. [Alameda County](https://acgovd.alamedacountyca.gov/assessor/resources/records.htm) sells its records, and we found no free file for the other counties.
 - We only ask about features the area has data for.
 
 ## 3. RentCast budget
@@ -86,7 +86,7 @@ Counts come from Realtor.com, at 500 per call: Bay Area 6,919 ([San Francisco-Oa
 
 **No surprise bills**
 - RentCast has [no hard cap](https://developers.rentcast.io/reference/billing-and-pricing) and charges [$0.20 per extra call](https://www.rentcast.io/api), so we enforce our own.
-- Every call goes through one function. It adds 1 to a counter in SQLite *before* calling and refuses at 45. Retries count too. The reset day follows RentCast's billing date.
+- Every call goes through one function. It adds 1 to a counter in SQLite *before* calling and refuses at 45. Refused calls come off again, because RentCast [bills only successful ones](https://developers.rentcast.io/reference/billing-and-pricing). A timeout still counts. The count covers the last 31 days, which is safe for any billing date.
 - The key lives only in `.env` on the server. It never goes in git, chat, logs or a second machine.
 - Every raw response is saved. Development and tests replay saved copies and never call RentCast.
 - One search can use at most 1 live call. When they run out, we say so and offer places already loaded.
@@ -108,7 +108,7 @@ Counts come from Realtor.com, at 500 per call: Bay Area 6,919 ([San Francisco-Oa
 | `wants` | up to 10 features, most important first | Set the % match |
 | `cannotCheck` | up to 5 short texts | Wishes we have no data for, such as "sunny kitchen" |
 
-**Features** are a fixed list, so ChatGPT maps free words onto it: `porch`, `garage`, `basement`, `fireplace`, `central_air`, `big_yard`, `older_home`, `newer_home`, `single_story`, `no_hoa`, `near_park`, `near_train`, `near_cafe`, `near_grocery`, `quiet_street`, `low_flood_risk`. This is a draft until we see real records.
+**Features** are a fixed list, so ChatGPT maps free words onto it: `enclosed_porch`, `garage`, `basement`, `fireplace`, `central_air`, `big_yard`, `older_home`, `newer_home`, `single_story`, `no_hoa`, `near_park`, `near_train`, `near_cafe`, `near_grocery`, `quiet_street`, `low_flood_risk`. This is a draft until we see real records.
 
 ### The five tools
 
@@ -199,9 +199,9 @@ No users, criteria or taps are stored.
 
 This decides whether the free plan works. It uses **2 RentCast calls**.
 
-1. Fetch 500 sale listings in Chicago and 500 in San Francisco, asking for the total count too.
-2. Download the Cook County and San Francisco files, which uses no RentCast calls.
-3. Clean addresses the same way on both sides (`Street` to `ST`, `North` to `N`, unit split out), then match on house number, street and ZIP.
+1. Download the Cook County and San Francisco addresses first, so a problem there can't waste a call.
+2. Fetch 500 sale listings in Chicago and 500 in San Francisco, asking for the total count too.
+3. Write addresses the same way on both sides (`Street` to `ST`, `North` to `N`), then match on house number, street and unit. ZIPs must agree when both sides have one. San Francisco's records have none. Side lots and parking spaces are ignored.
 4. Report the match rate by home type, how often each feature is filled in, and the total listings per city.
 5. Check 25 matches per city by hand.
 
@@ -215,7 +215,7 @@ Condos are reported separately, because units are harder to match and Cook Count
 
 **How it runs with the key only on the server**
 1. Daniel puts `RENTCAST_API_KEY` in `.env` on the server.
-2. Daniel runs one command, planned as `docker compose run --rm app test-matching`.
+2. Daniel runs one command, `docker compose run --rm app bun src/loader/test-matching.ts`.
 3. It writes a report and the raw responses to the data volume. Neither contains the key.
 4. Daniel copies the results to the git-ignored `data/` folder on their Mac. All later work uses those copies.
 

@@ -2,7 +2,7 @@ import { z } from "zod";
 
 // A draft until we see real records. Order is how the screen lists them.
 export const FEATURES = [
-  "porch", "garage", "basement", "fireplace", "central_air", "big_yard",
+  "enclosed_porch", "garage", "basement", "fireplace", "central_air", "big_yard",
   "older_home", "newer_home", "single_story", "no_hoa",
   "near_park", "near_train", "near_cafe", "near_grocery",
   "quiet_street", "low_flood_risk",
