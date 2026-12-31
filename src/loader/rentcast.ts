@@ -41,7 +41,6 @@ export type Listing = z.infer<typeof Listing>;
 /** Rows stay unchecked here, so one odd listing can't lose a page we paid for. */
 export const ListingPage = z.object({
   fetchedAt: z.iso.datetime(),
-  total: z.number().nullable(),
   listings: z.array(z.unknown()),
 });
 export type ListingPage = z.infer<typeof ListingPage>;
@@ -67,14 +66,14 @@ export async function fetchPage(area: Area, deal: Deal, n: number, load: string,
     status: "Active",
     limit: String(PAGE_SIZE),
     offset: String(n * PAGE_SIZE),
-    ...(n === 0 && { includeTotalCount: "true" }),
+    // No includeTotalCount: it is slow, and the totals are far too high to use.
   }).toString();
 
   const { db } = options;
   const call = countCall(db, `${ENDPOINT[deal]}?${query}`);
   const response = await (options.fetch ?? fetch)(`https://api.rentcast.io/v1/listings/${ENDPOINT[deal]}?${query}`, {
     headers: { Accept: "application/json", "X-Api-Key": options.key },
-    signal: AbortSignal.timeout(120_000),
+    signal: AbortSignal.timeout(300_000),
   });
   const body = await response.text();
   if (!response.ok) {
@@ -83,10 +82,8 @@ export async function fetchPage(area: Area, deal: Deal, n: number, load: string,
     throw new Error(`RentCast answered ${response.status}: ${body.slice(0, 300)}`);
   }
 
-  const total = response.headers.get("X-Total-Count");
   const page = ListingPage.parse({
     fetchedAt: new Date().toISOString(),
-    total: total === null ? null : Number(total),
     listings: JSON.parse(body),
   });
   writeFileSync(file, JSON.stringify(page));

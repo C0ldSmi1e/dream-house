@@ -27,7 +27,6 @@ for (const area of AREAS) {
     let complete = false;
     for (let n = 0; n < pages && !complete; n++) {
       const page = await fetchPage(area, deal, n, load, options);
-      if (n === 0) console.log(`${area.name}, ${deal}: RentCast counts ${page.total ?? "an unknown number"}`);
       count += page.listings.length;
       complete = isLastPage(page);
     }

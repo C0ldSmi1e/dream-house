@@ -19,7 +19,7 @@ const listing = (rest: Partial<Listing> = {}): Listing => ({
   latitude: 41.88, longitude: -87.7, propertyType: "Single Family", status: "Active", price: 400_000,
   lastSeenDate: NOW, ...rest,
 });
-const page = (listings: unknown[], fetchedAt = NOW) => ({ deal: "buy" as const, page: { fetchedAt, total: null, listings } });
+const page = (listings: unknown[], fetchedAt = NOW) => ({ deal: "buy" as const, page: { fetchedAt, listings } });
 
 test("RentCast calls are saved, reused, counted and capped", async () => {
   const dataDir = tempDir();
@@ -29,10 +29,10 @@ test("RentCast calls are saved, reused, counted and capped", async () => {
     const fake = async () => (calls++, answer());
     return fetchPage(AREAS[0]!, "buy", n, "test", { db, dataDir, key: "test", fetch: fake as unknown as typeof fetch });
   };
-  const ok = () => Response.json([listing()], { headers: { "X-Total-Count": "1234" } });
+  const ok = () => Response.json([listing()]);
   const used = () => (db.prepare("SELECT count(*) AS n FROM rentcast_calls").get() as { n: number }).n;
 
-  assert.equal((await ask(0, ok)).total, 1234);
+  assert.equal((await ask(0, ok)).listings.length, 1);
   assert.equal((await ask(0, ok)).listings.length, 1);
   assert.equal(calls, 1, "the second request used the saved copy");
   assert.equal(savedPages(dataDir).length, 1);

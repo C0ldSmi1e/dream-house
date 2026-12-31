@@ -90,8 +90,8 @@ One account, 50 calls a month. [The terms](https://www.rentcast.io/terms-api) (s
 
 | Use | Calls a month |
 |---|---|
-| Bay Area sale listings | about 14 |
-| Chicago area sale listings | about 17 |
+| Bay Area sale listings | up to 14 |
+| Chicago area sale listings | up to 16 |
 | Rentals, partial | 5 |
 | Live searches elsewhere | 9 |
 | Never used, safety margin | 5 |

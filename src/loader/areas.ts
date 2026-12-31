@@ -11,7 +11,7 @@ export type Area = {
 
 export const AREAS: Area[] = [
   { name: "Bay Area", circle: { lat: 37.6, lon: -122.15, miles: 40 }, maxCalls: { buy: 14, rent: 2 } },
-  { name: "Chicago area", circle: { lat: 41.84, lon: -87.75, miles: 25 }, maxCalls: { buy: 17, rent: 3 } },
+  { name: "Chicago area", circle: { lat: 41.84, lon: -87.75, miles: 25 }, maxCalls: { buy: 16, rent: 3 } },
 ];
 
 /** Free public records, by the county they cover. */
