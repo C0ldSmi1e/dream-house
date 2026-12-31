@@ -1,4 +1,4 @@
-import { FEATURES, type Fact, type Feature, type Home } from "./core/types.ts";
+import { FEATURES, type Fact, type Feature, type Home, HOME_TYPES } from "./core/types.ts";
 
 // Made-up homes for trying the tools inside ChatGPT. The real product searches real homes.
 
@@ -72,6 +72,10 @@ export function makeTestHomes(perCity = 60): Home[] {
     })) as Home["facts"];
 
     return {
+      // No real place, so no real street picture can be shown for a made-up home.
+      location: null,
+      type: HOME_TYPES[i % HOME_TYPES.length]!,
+      listedOn: AS_OF,
       id: `h${c * perCity + i + 1}`,
       address: `${between(10, 999)} ${pick(STREETS)}`,
       place: city.place,

@@ -60,6 +60,7 @@ flowchart TB
 - **Anywhere else in the US:** one live RentCast call returns up to 500 real listings. We save them. These homes have basic facts only, and the rest is `unknown`.
 
 **Rules**
+- Listings often leave out beds, baths, size or year. We store `null`, which means unknown, never 0.
 - Every fact stores its value (`yes`, `no`, `unknown`), source and date.
 - Price, status, size and bedrooms come from the listing first. Other building facts come from public records.
 - If an address could match two records, we match neither. We never guess.
@@ -128,7 +129,7 @@ Counts come from Realtor.com, at 500 per call: Bay Area 6,919 ([San Francisco-Oa
 | `total` | How many homes fit everything |
 | `relaxed` | The filters we loosened because nothing fit, usually one. Then `total` is 0 and `homes` are the closest |
 | `note` | Something ChatGPT must say, such as "these homes are made up" |
-| `homes[]` | `id`, `address`, `place`, `price`, `beds`, `baths`, `match`, `has` (every known feature), `lacks` and `unknown` (only Musts and wants) |
+| `homes[]` | `id`, `address`, `place`, `location`, `type`, `price`, `beds`, `baths`, `sqft`, `yearBuilt`, `listedOn`, `asOf`, `match`, `has` (every known feature), `lacks` and `unknown` (only Musts and wants) |
 | `byPlace[]` | `place`, `status`, `asOf`, `total`, `medianPrice`, `topMatch` |
 
 `status` is `ready`, `unknown_place` or `live_limit_reached`.
@@ -176,7 +177,7 @@ Someone who knows what they want skips the picking.
 
 ## 5. Matching and learning
 
-1. **Filter** by place, buy or rent, budget, beds, baths and Musts. Homes where a Must is `unknown` stay, but rank last and say so.
+1. **Filter** by place, buy or rent, budget, beds, baths and Musts. Homes where a Must, or the beds or baths asked for, is `unknown` stay, but rank last and say so.
 2. **Score** each want: yes = 1, unknown = 0.5, no = 0. Wants higher in the list weigh more. The % match is the weighted average, so missing data can't look like a perfect match. With no wants, there is no percentage.
 3. **Learn:** replay all taps from the start. Picking home A raises the features only A has and lowers those only B has. "Both" raises both, and "Neither" lowers both. Undo removes the last tap.
 4. **Ask next:** choose the pair that tests the features we are least sure about.
