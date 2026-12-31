@@ -2,7 +2,7 @@
 
 How we build what [PRODUCT_DESIGN.md](PRODUCT_DESIGN.md) describes, for $0 a month in data costs.
 
-- **Stage:** design approved. Real listings match public records well enough for the free plan (section 7). The test plugin works in ChatGPT on the web with made-up homes. The first full load has 16,343 real homes (section 3). Last updated 2026-12-31.
+- **Stage:** design approved. Real listings match public records well enough for the free plan (section 7). The test plugin works in ChatGPT on the web with made-up homes. The first full load has 16,333 real homes (section 3). Last updated 2026-12-31.
 - **How to read this:** facts with links come from public docs. Section 7 has what we learned from real homes. Section 8 lists what could prove this design wrong.
 
 ## 1. Overview
@@ -63,7 +63,7 @@ flowchart TB
 - Listings often leave out beds, baths, size or year. We store `null`, which means unknown, never 0.
 - Every fact stores its value (`yes`, `no`, `unknown`), source and date.
 - Price, status, size and bedrooms come from the listing first. Other building facts come from public records.
-- **Homes we leave out:** empty land, listings RentCast hasn't seen for 7 days, prices under 10% of the middle price in their ZIP (parking spots or shares of a holiday flat), and anything under 150 sq ft (single rooms).
+- **Homes we leave out:** empty land, listings RentCast hasn't seen for 7 days, prices under 10% of the middle price in their ZIP (parking spots or shares of a holiday flat), and single rooms: anything under 150 sq ft, or a rental that costs under 25% of the usual price per bed in its ZIP.
 - If an address could match two records, we match neither. We never guess.
 - We don't store owner names.
 
@@ -102,7 +102,7 @@ Counts come from Realtor.com, at 500 per call: Bay Area 6,919 ([San Francisco-Oa
 
 | | Bay Area sales | Bay Area rentals | Chicago sales | Chicago rentals |
 |---|---|---|---|---|
-| Homes | 5,409 | 1,468 | 7,966 | 1,500 |
+| Homes | 5,409 | 1,459 | 7,966 | 1,499 |
 | Counties | 10 | Alameda, Santa Clara, San Francisco | Cook, DuPage, Will, Lake | Cook |
 | Everything seen in 7 days? | Yes | No, more exist | No, more exist | No, more exist |
 

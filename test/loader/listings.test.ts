@@ -79,6 +79,14 @@ test("only current, whole homes in the two areas are kept, once each", () => {
   assert.deepEqual(Object.values(skipped), [1, 1, 1, 1, 2]);
 });
 
+test("a cheap rental with a whole building's beds is a room, and a fair family home is not", () => {
+  const rent = (id: string, price: number, bedrooms: number) => listing({ id, price, bedrooms });
+  const { offers } = pickListings([{ deal: "rent", page: { fetchedAt: NOW, listings: [
+    ...[1, 2, 3, 4].map((n) => rent(`flat-${n}`, 2_000, 1)), rent("family", 4_000, 5), rent("room", 2_250, 10),
+  ] } }]);
+  assert.deepEqual(offers.map((o) => o.listing.id), ["flat-1", "flat-2", "flat-3", "flat-4", "family"]);
+});
+
 test("the listing comes first, records fill gaps, and the rest stays unknown", () => {
   const facts = { year: "2026", yearBuilt: 1920, size: 1800, beds: 4, lot: 6000, features: { garage: true, basement: null } };
   const home = buildHome(
