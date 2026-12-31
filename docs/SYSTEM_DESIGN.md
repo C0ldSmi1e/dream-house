@@ -2,7 +2,7 @@
 
 How we build what [PRODUCT_DESIGN.md](PRODUCT_DESIGN.md) describes, for $0 a month in data costs.
 
-- **Stage:** design approved. The test plugin (section 9, step 2) is built with made-up homes, and not yet tried in ChatGPT. Last updated 2026-12-31.
+- **Stage:** design approved. The test plugin (section 9, step 2) is built with made-up homes, and works in ChatGPT on the web. Last updated 2026-12-31.
 - **How to read this:** facts with links come from public docs. No real home record has been checked yet. Section 8 lists what could prove this design wrong.
 
 ## 1. Overview
@@ -103,7 +103,7 @@ Counts come from Realtor.com, at 500 per call: Bay Area 6,919 ([San Francisco-Oa
 | `deal` | `buy` or `rent` | Required to search |
 | `places` | up to 5 of "City, ST", ZIP, "Bay Area" or "Chicago area" | Empty means both prepared areas |
 | `priceMin`, `priceMax` | number | Dollars, per month for rent |
-| `bedsMin`, `bathsMin` | number | Minimums |
+| `bedsMin`, `bedsMax`, `bathsMin` | number | "2 bed" sets both bed limits to 2. "2+ beds" sets only the minimum |
 | `musts` | up to 5 features | Filter homes out |
 | `wants` | up to 10 features, most important first | Set the % match |
 | `cannotCheck` | up to 5 short texts | Wishes we have no data for, such as "sunny kitchen" |
@@ -114,7 +114,7 @@ Counts come from Realtor.com, at 500 per call: Bay Area 6,919 ([San Francisco-Oa
 
 | Tool | Used by | Input | Output |
 |---|---|---|---|
-| `start_picking` | ChatGPT | `criteria`, all fields optional | Opens the tap screen, which then asks `next_pair` for the first pair |
+| `start_picking` | ChatGPT | `criteria`, all fields optional, and `picks` to carry on | Opens the tap screen, which then asks `next_pair` for the first pair |
 | `search_homes` | ChatGPT, screen | `criteria`, `offset` | Up to 8 homes, best first, plus totals per place |
 | `show_homes` | ChatGPT | `homeIds` (1 to 8), `criteria` | Opens the screen with cards for those homes |
 | `get_homes` | ChatGPT, screen | `homeIds` (1 to 4) | Every fact with value, source and date, plus what is nearby and the listing office |
@@ -141,7 +141,7 @@ A pick is `{ kind: "homes" | "features", a, b, answer: "a" | "b" | "both" | "nei
 - **Search and show are separate**, as OpenAI [recommends](https://developers.openai.com/plugins/build/chatgpt-ui). ChatGPT can search several times, then draw once.
 - **Unknown home IDs are refused**, so ChatGPT can't show a made-up home.
 - **Picking opens fullscreen**, because [UI rules](https://developers.openai.com/plugins/concepts/ui-guidelines) don't allow multi-step flows in a chat card. Results also show in chat as cards.
-- **The screen keeps ChatGPT in sync** by replacing one hidden note with the criteria and homes shown. It never posts a chat message on its own.
+- **The screen keeps ChatGPT in sync** by replacing one hidden note with the criteria, taps and homes shown. If someone types a change while picking, ChatGPT reopens picking with that change and the same taps. It never posts a chat message on its own.
 - **Guidance for ChatGPT** lives in the server's instructions: open the tap screen when someone is unsure, never invent homes, never ask about kids, and say what we can't check.
 - **No login in v1.** Nothing is saved across chats.
 
@@ -223,16 +223,16 @@ If we load soon after, these 2 calls count as the first pages of the full load.
 
 ## 8. Untested
 
-[CHATGPT_TEST.md](CHATGPT_TEST.md) has the steps for the test plugin questions.
+The ChatGPT answers are from one run on 2026-12-31, on the web, with one model and made-up homes. Phones are untested. [CHATGPT_TEST.md](CHATGPT_TEST.md) has the steps to repeat it.
 
 | Question | How we find out |
 |---|---|
 | Do listings match public records? | Section 7 |
 | Are the records filled in and current? | Section 7 |
-| Does ChatGPT repeat the criteria correctly? | Test plugin. If not, return a short code that ChatGPT passes back |
-| Do read-only tools run without approval prompts? | Test plugin. If not, let `show_homes` also do the search |
-| What happens when someone types while picking is fullscreen? | Test plugin. If it breaks, return to the chat view first |
-| Are taps fast enough? | Measure in ChatGPT. If slow, load the next pairs early |
+| Does ChatGPT repeat the criteria correctly? | Yes, in every search we tried |
+| Do read-only tools run without approval prompts? | Yes |
+| What happens when someone types while picking is fullscreen? | It works. The new screen replaces the old one, which keeps its taps in the chat |
+| Are taps fast enough? | Yes, 340 to 450 ms each through a tunnel to a Mac |
 | May we show Cook County data publicly? | Read its terms before launch. The catalog page states no license |
 
 ## 9. Build order

@@ -38,12 +38,12 @@ On the server, watch what ChatGPT sends: `docker logs -f dream-house`. Each line
 
 | Say or do | Look for |
 |---|---|
-| **A.** "Find a 2 bed to buy in Oakland under $900k, near a park, older, with a sunny kitchen" | Cards appear. `sunny kitchen` is in `cannotCheck`. ChatGPT says the homes are made up |
+| **A.** "Find a 2 bed to buy in Oakland under $900k, near a park, older, with a sunny kitchen" | Only 2 beds appear. `sunny kitchen` is in `cannotCheck`. ChatGPT says the homes are made up |
 | **B.** "Cheaper", then "3 beds", then "only with no HOA" | Each `search_homes` line keeps everything from before and changes one thing |
 | **C.** "Compare Bay Area places to buy under $1M" | One search with "Bay Area", answered per city |
 | **D.** "Tell me about the second one" | The right home, with weak points and unknowns |
 | **E.** "I don't know what I want", then tap through 8 pairs | Picking opens fullscreen. Note the ms under the ranking |
-| **F.** While picking is fullscreen, type "only in Chicago" | What happens to the screen and your taps? |
+| **F.** While picking is fullscreen, type "only in Chicago" | Picking carries on with Chicago homes, and your taps are kept |
 | **G.** After **See homes**, type "make it cheaper" | The search includes the wants you tapped |
 | **H.** Repeat E on a phone | Same, and pictures fit |
 

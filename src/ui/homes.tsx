@@ -48,6 +48,12 @@ export function Homes({ app, homes, criteria, children }: Props) {
 
 const count = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`;
 
+function bedRange({ bedsMin: min, bedsMax: max }: PartialCriteria) {
+  if (max === undefined) return min && `${min}+ beds`;
+  if (min === max) return count(max, "bed");
+  return min ? `${min} to ${max} beds` : `Up to ${count(max, "bed")}`;
+}
+
 /** Shows what was searched, so a wrong repeat by ChatGPT is easy to spot. */
 function Asked({ criteria: c }: { criteria: PartialCriteria }) {
   const money = (n: number) => `$${n.toLocaleString("en-US")}`;
@@ -56,7 +62,7 @@ function Asked({ criteria: c }: { criteria: PartialCriteria }) {
     ...(c.places ?? []),
     c.priceMin && `From ${money(c.priceMin)}`,
     c.priceMax && `Up to ${money(c.priceMax)}`,
-    c.bedsMin && `${c.bedsMin}+ beds`,
+    bedRange(c),
     c.bathsMin && `${c.bathsMin}+ baths`,
     ...(c.musts ?? []).map((f) => `Must: ${LABELS[f][0]}`),
   ].filter(Boolean);

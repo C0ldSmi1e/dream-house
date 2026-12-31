@@ -29,7 +29,7 @@ function Screen() {
   return (
     <main className={mode}>
       {data.view === "picking"
-        ? <Picker app={app} start={data.criteria} fullscreen={mode === "fullscreen"} />
+        ? <Picker key={JSON.stringify(data)} app={app} start={data.criteria} startPicks={data.picks} fullscreen={mode === "fullscreen"} />
         : <Homes app={app} homes={data.homes} criteria={data.criteria} />}
       <footer className="quiet">Test version. Homes and drawings are made up.</footer>
     </main>

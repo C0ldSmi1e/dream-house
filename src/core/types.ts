@@ -21,7 +21,9 @@ export const Criteria = z.object({
     .describe('Up to 5 of "City, ST", a ZIP code, "Bay Area" or "Chicago area". Leave out to search both areas'),
   priceMin: z.number().positive().optional().describe("Dollars. Per month for rent"),
   priceMax: z.number().positive().optional().describe("Dollars. Per month for rent"),
-  bedsMin: z.number().min(0).max(10).optional(),
+  bedsMin: z.number().min(0).max(10).optional()
+    .describe('"2 bed" is bedsMin 2 and bedsMax 2. "2+ beds" or "at least 2" is only bedsMin 2'),
+  bedsMax: z.number().min(0).max(10).optional(),
   bathsMin: z.number().min(0).max(10).optional(),
   musts: z.array(Feature).max(5).optional()
     .describe("Only features the person says they must have. These remove homes"),
@@ -77,7 +79,7 @@ export const HomeSummary = z.object({
 export type HomeSummary = z.infer<typeof HomeSummary>;
 
 /** Filters we may loosen when nothing fits. */
-export const LOOSENABLE = ["priceMin", "priceMax", "bedsMin", "bathsMin", "musts"] as const;
+export const LOOSENABLE = ["priceMin", "priceMax", "bedsMin", "bedsMax", "bathsMin", "musts"] as const;
 export type Loosenable = (typeof LOOSENABLE)[number];
 
 const PlaceResult = z.object({

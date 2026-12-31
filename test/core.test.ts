@@ -45,6 +45,14 @@ test("when nothing fits, it shows the closest homes and says what gave", () => {
   assert.deepEqual(ids(result.homes), [near.id, far.id]);
 });
 
+test("bedsMax gives exactly 2 beds, and loosens like other filters", () => {
+  const homes = [home({}, { beds: 2 }), home({}, { beds: 3 }), home({}, { beds: 5 })];
+  const two = searchHomes(homes, { deal: "buy", bedsMin: 2, bedsMax: 2 });
+  assert.deepEqual(two.homes.map((h) => h.beds), [2]);
+  const none = searchHomes(homes.slice(1), { deal: "buy", bedsMin: 2, bedsMax: 2 });
+  assert.deepEqual([none.relaxed, none.homes.map((h) => h.beds)], [["bedsMax"], [3, 5]]);
+});
+
 test("places match a city, ZIP or area in any case, and unknown ones say so", () => {
   const homes = [home(), home({}, { place: "Peoria, IL", zip: "61602", price: 300_000 })];
   const search = (...places: string[]) => searchHomes(homes, { deal: "buy", places });

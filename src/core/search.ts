@@ -6,10 +6,12 @@ import {
 /** How far a home is from a filter, as a share of it. 0 means it fits. */
 function miss(home: Home, c: PartialCriteria, filter: Loosenable): number {
   const under = (value: number, min = 0) => (value < min ? (min - value) / min : 0);
+  const over = (value: number, max = Infinity) => (value > max ? (value - max) / Math.max(max, 1) : 0);
   switch (filter) {
     case "priceMin": return under(home.price, c.priceMin);
-    case "priceMax": return c.priceMax && home.price > c.priceMax ? home.price / c.priceMax - 1 : 0;
+    case "priceMax": return over(home.price, c.priceMax);
     case "bedsMin": return under(home.beds, c.bedsMin);
+    case "bedsMax": return over(home.beds, c.bedsMax);
     case "bathsMin": return under(home.baths, c.bathsMin);
     case "musts": {
       const musts = c.musts ?? [];

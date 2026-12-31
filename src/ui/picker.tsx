@@ -1,5 +1,5 @@
 import type { App } from "@modelcontextprotocol/ext-apps/react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Answer, Criteria, Deal, PartialCriteria, Pick, SearchResult } from "../core/types.ts";
 import type { NextPair } from "../tools.ts";
 import { Chips, LABELS } from "./features.tsx";
@@ -7,11 +7,11 @@ import { HomeCard } from "./home-card.tsx";
 import { Homes } from "./homes.tsx";
 import { call, goFullscreen, messageOf, tellChatGPT } from "./host.ts";
 
-type Props = { app: App; start: PartialCriteria; fullscreen: boolean };
+type Props = { app: App; start: PartialCriteria; startPicks: Pick[]; fullscreen: boolean };
 
-export function Picker({ app, start, fullscreen }: Props) {
+export function Picker({ app, start, startPicks, fullscreen }: Props) {
   const [deal, setDeal] = useState(start.deal);
-  const [picks, setPicks] = useState<Pick[]>([]);
+  const [picks, setPicks] = useState(startPicks);
   const [next, setNext] = useState<NextPair>();
   const [found, setFound] = useState<SearchResult>();
   const [inChat, setInChat] = useState(false);
@@ -43,18 +43,21 @@ export function Picker({ app, start, fullscreen }: Props) {
     setDeal(newDeal);
     setPicks(newPicks);
     setNext(result);
-    await tellChatGPT(app, { ...said, wants: result.wants });
+    await tellChatGPT(app, { search: { ...said, wants: result.wants }, said, picks: newPicks });
   });
+
+  // Reopened after a change: carry on from the same taps.
+  useEffect(() => { if (start.deal && startPicks.length) load(startPicks, start.deal); }, []);
 
   const begin = (newDeal: Deal) => run(async () => {
     setInChat(!(await goFullscreen(app)));
-    if (!next) await load([], newDeal);
+    if (!next) await load(picks, newDeal);
   });
 
   const seeHomes = (criteria: Criteria) => run(async () => {
     const result = await call<SearchResult>(app, "search_homes", { criteria });
     setFound(result);
-    await tellChatGPT(app, criteria, result.homes);
+    await tellChatGPT(app, { search: criteria, said: { ...start, deal: criteria.deal }, picks, shown: result.homes });
   });
 
   const problem = retry && (
