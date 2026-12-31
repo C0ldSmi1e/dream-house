@@ -60,7 +60,7 @@ export function Credit({ pictures }: { pictures: Pictures }) {
     <p className="quiet">
       {pictures === "drawings" ? "Drawings. "
         : pictures === "failed" ? "Pictures didn't load. "
-        : pictures !== "loading" && <><span translate="no" className="source">{pictures.source}</span>. </>}
+        : pictures !== "loading" && <>{pictures.source === "USDA" && "Photos from above: "}<span translate="no" className="source">{pictures.source}</span>. </>}
       Small pictures are examples.
     </p>
   );

@@ -53,7 +53,7 @@ export function YourList({ musts, wants, criteria, choices, change }: Props) {
           );
         })}
       </ol>
-      <button aria-expanded={more} onClick={() => setMore(!more)}>{more ? "Less" : "More"}</button>
+      <button aria-expanded={more} onClick={() => setMore(!more)}>{more ? "Done" : "Add or change"}</button>
       {more && (
         <div className="filters">
           <Group name="Features">
