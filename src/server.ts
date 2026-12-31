@@ -37,6 +37,8 @@ const mcp = createMcpHandler(() => createTools({ homes, note, pictures, screen, 
 
 const server = Bun.serve({
   port: settings.PORT,
+  // A new place can take 45 s for its listings and 20 s for its maps. Bun gives up after 10 s by default.
+  idleTimeout: 90,
   routes: {
     "/mcp": (request) => mcp.fetch(request),
     "/health": new Response("ok"),
