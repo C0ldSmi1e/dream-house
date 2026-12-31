@@ -2,8 +2,8 @@
 
 How we build what [PRODUCT_DESIGN.md](PRODUCT_DESIGN.md) describes, for $0 a month in data costs.
 
-- **Stage:** design approved. The test plugin (section 9, step 2) is built with made-up homes, and not yet tried in ChatGPT. Last updated 2026-12-31.
-- **How to read this:** facts with links come from public docs. No real home record has been checked yet. Section 8 lists what could prove this design wrong.
+- **Stage:** design approved. Real listings match public records well enough for the free plan (section 7). The test plugin (section 9, step 2) is built with made-up homes, and not yet tried in ChatGPT. Last updated 2026-12-31.
+- **How to read this:** facts with links come from public docs. Section 7 has what we learned from real homes. Section 8 lists what could prove this design wrong.
 
 ## 1. Overview
 
@@ -61,7 +61,7 @@ flowchart TB
 
 **Rules**
 - Every fact stores its value (`yes`, `no`, `unknown`), source and date.
-- Price and status come from the listing. Building facts come from public records.
+- Price, status, size and bedrooms come from the listing first. Other building facts come from public records.
 - If an address could match two records, we match neither. We never guess.
 - We don't store owner names.
 
@@ -82,7 +82,7 @@ One account, 50 calls a month. [The terms](https://www.rentcast.io/terms-api) (s
 | Live searches elsewhere | 9 |
 | Never used, safety margin | 5 |
 
-Counts come from Realtor.com, at 500 per call: Bay Area 6,919 ([San Francisco-Oakland](https://fred.stlouisfed.org/series/ACTLISCOU41860) plus [San Jose](https://fred.stlouisfed.org/series/ACTLISCOU41940)) and [Cook County](https://fred.stlouisfed.org/data/ACTLISCOU17031) 8,403. RentCast can't search by county, so the real number may be higher. The first test tells us the city totals. If they are too high, we load fewer neighborhoods, not more calls.
+Counts come from Realtor.com, at 500 per call: Bay Area 6,919 ([San Francisco-Oakland](https://fred.stlouisfed.org/series/ACTLISCOU41860) plus [San Jose](https://fred.stlouisfed.org/series/ACTLISCOU41940)) and [Cook County](https://fred.stlouisfed.org/data/ACTLISCOU17031) 8,403. RentCast can't search by county, so the real number may be higher. The first page of the full load gives the active total. If they are too high, we load fewer neighborhoods, not more calls.
 
 **No surprise bills**
 - RentCast has [no hard cap](https://developers.rentcast.io/reference/billing-and-pricing) and charges [$0.20 per extra call](https://www.rentcast.io/api), so we enforce our own.
@@ -197,29 +197,32 @@ No users, criteria or taps are stored.
 
 ## 7. First test: do addresses match?
 
-This decides whether the free plan works. It uses **2 RentCast calls**.
+**Yes, so the free plan works.** Run on 2026-12-31 with 2 RentCast calls: the 500 most recently seen sale listings in each city, without empty land.
 
-1. Download the Cook County and San Francisco addresses first, so a problem there can't waste a call.
-2. Fetch 500 sale listings in Chicago and 500 in San Francisco, asking for the total count too.
-3. Write addresses the same way on both sides (`Street` to `ST`, `North` to `N`), then match on house number, street and unit. ZIPs must agree when both sides have one. San Francisco's records have none. Side lots and parking spaces are ignored.
-4. Report the match rate by home type, how often each feature is filled in, and the total listings per city.
-5. Check 25 matches per city by hand.
+| Matched to one public record | Chicago | San Francisco |
+|---|---|---|
+| Houses and townhouses | **92%** (143 of 156) | **74%** (72 of 97) |
+| Condos | 66% (105 of 159) | 89% (197 of 221) |
+| Multi-family | 72% (60 of 83) | 89% (131 of 148) |
 
-| Houses and townhouses matched | Then |
-|---|---|
-| 85% or more, no wrong matches in the 50 | Go ahead |
-| 60% to 85% | Add matching by map location, using the saved responses |
-| Below 60% | Launch on listing and map facts only |
+- **Target:** 85% of houses, and no wrong address in 50 matches checked by hand. We found no wrong address. All San Francisco matches were within 150 m of the listing. Cook County's address file has no locations to compare.
+- **San Francisco is below target,** but 13 of its 25 misses are single units in a building that has one record for all of them. Matching by map location would give those units the whole building's facts, so we don't. Unmatched homes keep their listing facts, and the rest is `unknown`.
+- **Fixes came from this same sample,** such as ignoring the "HSE" that ends some Cook County addresses. The first run gave 86% and 73%. New listings may score a little differently.
 
-Condos are reported separately, because units are harder to match and Cook County keeps them in another dataset. The cutoffs are our judgment, not a standard.
+**What the real records taught us**
+- **Matched Chicago houses and multi-family homes** always had porch, garage, basement, fireplace and air conditioning filled in. Condos have none of these.
+- **Size and bedrooms come from the listing first.** Size differed by more than 25% in 63 of 144 Chicago homes.
+- **Some records describe a house that is gone,** such as an 1888 record for a 2026 listing. If the listing is over 5 years newer, we don't use the record.
+- **San Francisco listings can be old:** 99 of 500 were listed over 180 days ago. Show how long a home has been listed.
+- **We don't know the number of active listings yet.** RentCast's total was 137,262 for Chicago and 40,323 for San Francisco, far above the counts in section 3. It probably includes past listings, because we hadn't asked for active ones only. The next call does.
 
-**How it runs with the key only on the server**
-1. Daniel puts `RENTCAST_API_KEY` in `.env` on the server.
-2. Daniel runs one command, `docker compose run --rm app bun src/loader/test-matching.ts`.
-3. It writes a report and the raw responses to the data volume. Neither contains the key.
-4. Daniel copies the results to the git-ignored `data/` folder on their Mac. All later work uses those copies.
+**How it works**
+1. Download the public addresses first, so a problem there can't waste a call.
+2. Fetch the listings and save the raw responses.
+3. Write addresses the same way on both sides (`Street` to `ST`, `North` to `N`), then match on house number, street and unit. ZIPs must agree when both sides have one. San Francisco's records have none.
+4. Ignore side lots and parking spaces. If two homes could fit, use neither.
 
-If we load soon after, these 2 calls count as the first pages of the full load.
+**Run it:** put `RENTCAST_API_KEY` in `.env`, then `bun src/loader/test-matching.ts`, or `docker compose run --rm app bun src/loader/test-matching.ts`. The report goes to `data/matching-test/report.md`. Reruns use the saved responses and make no calls.
 
 ## 8. Untested
 
@@ -227,8 +230,7 @@ If we load soon after, these 2 calls count as the first pages of the full load.
 
 | Question | How we find out |
 |---|---|
-| Do listings match public records? | Section 7 |
-| Are the records filled in and current? | Section 7 |
+| How many active listings are there, and do they fit the 50 calls? | The first page of the full load, which asks for active listings only |
 | Does ChatGPT repeat the criteria correctly? | Test plugin. If not, return a short code that ChatGPT passes back |
 | Do read-only tools run without approval prompts? | Test plugin. If not, let `show_homes` also do the search |
 | What happens when someone types while picking is fullscreen? | Test plugin. If it breaks, return to the chat view first |
@@ -237,7 +239,7 @@ If we load soon after, these 2 calls count as the first pages of the full load.
 
 ## 9. Build order
 
-1. Matching test (section 7)
+1. Matching test (section 7): done
 2. Test plugin on Daniel's domain, with all five tools and made-up homes
 3. Loader and home profiles
 4. Search, ranking and learning

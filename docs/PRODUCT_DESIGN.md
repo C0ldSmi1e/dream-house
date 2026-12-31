@@ -72,10 +72,10 @@ People who know what they want can type it at any point.
 
 | Question | What we know | Next step |
 |---|---|---|
-| How complete are real records? | Cook County lists many home features, and Bay Area records are thin. No real record has been checked | [Matching test](SYSTEM_DESIGN.md#7-first-test-do-addresses-match) in Chicago and San Francisco |
+| How complete are real records? | [Checked with 1,000 listings](SYSTEM_DESIGN.md#7-first-test-do-addresses-match): 92% of Chicago houses and 74% of San Francisco houses match a record. Chicago houses have the features, condos don't | Show `unknown` for the rest |
 | Can we support front porch, deck, basement and mature trees? | Cook County lists basements and enclosed porches only. No field for open porches, deck or trees | Don't ask about them in areas without data |
 | Can we show interiors? | No source we can use yet | Launch without them, and say so |
 | Does the ranking learn fast enough? | In simulations, the favorite feature reached the top 3 in 55% of runs after 12 taps | Improve it, then try it with real people. Keep manual reordering |
 | Which places does "Anywhere" compare? | The Bay Area and Chicago area, prepared ahead of time | Add more if the call budget allows |
 
-**Next:** run the matching test, then build. The RentCast key stays only on Daniel's server. Never commit it.
+**Next:** build the loader. The RentCast key stays only on Daniel's server. Never commit it.
