@@ -41,6 +41,7 @@ Needs Node 22.18 or newer. Node runs the TypeScript directly, so only the screen
 
 - [Product design](docs/PRODUCT_DESIGN.md): what we build and why. Read before changing what users see.
 - [System design](docs/SYSTEM_DESIGN.md): parts, tools, data and build order. Read before writing code.
+- [ChatGPT test](docs/CHATGPT_TEST.md): how to put the plugin online and what to try in ChatGPT.
 - [ChatGPT plugin docs](https://developers.openai.com/plugins): [tools](https://developers.openai.com/plugins/plan/tools), [UI](https://developers.openai.com/plugins/build/chatgpt-ui), [testing](https://developers.openai.com/plugins/deploy/connect-chatgpt)
 - [RentCast docs](https://developers.rentcast.io/reference/property-listings-schema): listing fields
 - [Clickable mockup](https://claude.ai/artifact/BzyGDVLt62GXFi56dUC4st): how it should feel. Its homes are made up.

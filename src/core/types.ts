@@ -76,11 +76,35 @@ export const HomeSummary = z.object({
 });
 export type HomeSummary = z.infer<typeof HomeSummary>;
 
+/** Filters we may loosen when nothing fits. */
+export const LOOSENABLE = ["priceMin", "priceMax", "bedsMin", "bathsMin", "musts"] as const;
+export type Loosenable = (typeof LOOSENABLE)[number];
+
+const PlaceResult = z.object({
+  place: z.string(),
+  status: z.enum(["ready", "unknown_place"]).describe("unknown_place means we have no homes there at all"),
+  asOf: z.string().nullable().describe("Date of the oldest listing"),
+  total: z.number(),
+  medianPrice: z.number().nullable(),
+  topMatch: z.number().nullable(),
+});
+export type PlaceResult = z.infer<typeof PlaceResult>;
+
+export const SearchResult = z.object({
+  total: z.number().describe("How many homes fit everything"),
+  relaxed: z.array(z.enum(LOOSENABLE))
+    .describe("Filters we loosened because no home fit. If not empty, these homes are the closest, not exact"),
+  homes: z.array(HomeSummary).describe("Best first"),
+  byPlace: z.array(PlaceResult),
+});
+export type SearchResult = z.infer<typeof SearchResult>;
+
 const homePair = z.object({ kind: z.literal("homes"), a: z.string(), b: z.string() });
 const featurePair = z.object({ kind: z.literal("features"), a: Feature, b: Feature });
 const answer = z.enum(["a", "b", "both", "neither"]);
 
-export type Pair = z.infer<typeof homePair> | z.infer<typeof featurePair>;
+export const Pair = z.discriminatedUnion("kind", [homePair, featurePair]);
+export type Pair = z.infer<typeof Pair>;
 
 /** A pair the person saw, and what they tapped. */
 export const Pick = z.discriminatedUnion("kind", [

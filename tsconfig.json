@@ -3,7 +3,7 @@
     "target": "esnext",
     "module": "nodenext",
     "lib": ["esnext", "dom", "dom.iterable"],
-    "types": ["node"],
+    "types": ["node", "vite/client"],
     "jsx": "react-jsx",
     "strict": true,
     "noUncheckedIndexedAccess": true,

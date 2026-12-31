@@ -8,7 +8,7 @@ services:
       - path: .env
         required: false
     environment:
-      LOG_CALLS: "1" # test plugin only: logs every tool call and its input
+      LOG_CALLS: "1" # test plugin only: logs every tool call and what people typed
     volumes:
       - data:/app/data
 

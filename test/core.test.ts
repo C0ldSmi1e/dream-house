@@ -1,0 +1,93 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { choosePair, learnTaste, MAX_PICKS, rankWants } from "../src/core/learn.ts";
+import { matchPercent, searchHomes } from "../src/core/search.ts";
+import { FEATURES, type Feature, type Home, type Pick } from "../src/core/types.ts";
+
+type Facts = Partial<Record<Feature, "yes" | "no" | "unknown">>;
+
+let next = 0;
+/** A home where every feature is "no" unless said otherwise. */
+function home(facts: Facts = {}, rest: Partial<Home> = {}): Home {
+  return {
+    id: `t${next++}`, address: "1 Test St", place: "Springfield, IL", zip: "62701", area: "Test area",
+    deal: "buy", price: 500_000, beds: 3, baths: 2, sqft: 1500, yearBuilt: 1980, asOf: "2026-01-01",
+    listingOffice: "Office", nearby: [],
+    facts: Object.fromEntries(FEATURES.map((f) =>
+      [f, { value: facts[f] ?? "no", source: "test", asOf: null }])) as Home["facts"],
+    ...rest,
+  };
+}
+const ids = (homes: { id: string }[]) => homes.map((h) => h.id);
+
+test("wants higher in the list weigh more, and unknown counts half", () => {
+  assert.equal(matchPercent(home({ porch: "yes" }), ["porch", "garage"]), 67);
+  assert.equal(matchPercent(home({ garage: "yes" }), ["porch", "garage"]), 33);
+  assert.equal(matchPercent(home({ porch: "unknown" }), ["porch"]), 50);
+  assert.equal(matchPercent(home(), []), null);
+});
+
+test("a Must removes homes without it, and keeps unknown ones last", () => {
+  const has = home({ garage: "yes" });
+  const unsure = home({ garage: "unknown", porch: "yes" });
+  const result = searchHomes([unsure, home({ porch: "yes" }), has], { deal: "buy", musts: ["garage"], wants: ["porch"] });
+  assert.deepEqual(ids(result.homes), [has.id, unsure.id]);
+  assert.deepEqual(result.homes[1]!.unknown, ["garage"]);
+});
+
+test("when nothing fits, it shows the closest homes and says what gave", () => {
+  const near = home({}, { price: 550_000 });
+  const far = home({}, { price: 900_000 });
+  const small = home({}, { price: 550_000, beds: 1 });
+  const result = searchHomes([far, small, near], { deal: "buy", priceMax: 500_000, bedsMin: 3 });
+  assert.equal(result.total, 0);
+  assert.deepEqual(result.relaxed, ["priceMax"]);
+  assert.deepEqual(ids(result.homes), [near.id, far.id]);
+});
+
+test("places match a city, ZIP or area in any case, and unknown ones say so", () => {
+  const homes = [home(), home({}, { place: "Peoria, IL", zip: "61602", price: 300_000 })];
+  const search = (...places: string[]) => searchHomes(homes, { deal: "buy", places });
+  assert.equal(search("springfield, il").total, 1);
+  assert.equal(search("61602").byPlace[0]!.medianPrice, 300_000);
+  assert.deepEqual(search("Test area").byPlace.map((p) => p.place), ["Springfield, IL", "Peoria, IL"]);
+
+  const nowhere = search("Austin, TX");
+  assert.deepEqual([nowhere.total, nowhere.homes, nowhere.relaxed], [0, [], []]);
+  assert.equal(nowhere.byPlace[0]!.status, "unknown_place");
+});
+
+test("offset pages through without repeats", () => {
+  const homes = Array.from({ length: 12 }, () => home());
+  const page = (offset: number) => ids(searchHomes(homes, { deal: "buy" }, offset).homes);
+  assert.equal(new Set([...page(0), ...page(8)]).size, 12);
+});
+
+test("taps teach wants, and what the person set stays first", () => {
+  const a = home({ porch: "yes" });
+  const b = home({ garage: "yes" });
+  const picks: Pick[] = [{ kind: "homes", a: a.id, b: b.id, answer: "a" }];
+  const wants = (typed: Feature[]) => rankWants(learnTaste([a, b], picks), { wants: typed });
+  assert.deepEqual(wants([]), ["porch"]);
+  assert.deepEqual(wants(["garage"]), ["garage", "porch"]);
+});
+
+test("pairs never repeat, skip Musts and features no home has, and end", () => {
+  const some: Feature[] = ["porch", "garage", "fireplace"];
+  const homes = Array.from({ length: 20 }, (_, i) =>
+    home(Object.fromEntries(some.map((f, bit) => [f, (i >> bit) & 1 ? "yes" : "no"]))));
+  const criteria = { deal: "buy" as const, musts: ["garage" as const] };
+  const picks: Pick[] = [];
+  for (;;) {
+    const pair = choosePair(homes, criteria, picks, learnTaste(homes, picks));
+    if (!pair) break;
+    picks.push({ ...pair, answer: "a" });
+    assert.ok(picks.length <= MAX_PICKS);
+  }
+  const keys = picks.map((p) => [p.a, p.b].sort().join());
+  assert.ok(keys.length > 2);
+  assert.equal(new Set(keys).size, keys.length);
+  for (const p of picks.filter((p) => p.kind === "features")) {
+    assert.deepEqual([p.a, p.b].sort(), ["fireplace", "porch"]);
+  }
+});

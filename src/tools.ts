@@ -1,0 +1,159 @@
+import { createHash } from "node:crypto";
+import { registerAppResource, registerAppTool, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
+import { McpServer } from "@modelcontextprotocol/server";
+import { z } from "zod";
+import { choosePair, learnTaste, MAX_PICKS, rankWants } from "./core/learn.ts";
+import { searchHomes, summarize } from "./core/search.ts";
+import { Criteria, Feature, type Home, HomeSummary, Pair, PartialCriteria, Pick, SearchResult } from "./core/types.ts";
+
+export type ToolCall = { tool: string; ms: number; input: unknown; error?: string };
+
+type Options = {
+  homes: Home[];
+  /** Said with every answer that holds homes, such as "These homes are made up". */
+  note: string;
+  /** The built screen, as one HTML string */
+  screen: string;
+  onCall?: (call: ToolCall) => void;
+};
+
+const INSTRUCTIONS = `Dream House helps people find a US home to buy or rent.
+- Unsure what they want? Call start_picking, don't ask many questions.
+- They know? Call search_homes, then show_homes once with the best IDs.
+- Send the whole criteria every time. "Cheaper" is the same criteria with a lower priceMax.
+- Start from the newest criteria, including any the screen shared.
+- Only mention homes the tools return.
+- Put wishes that fit no feature in cannotCheck, and say we can't check them.
+- Never ask about kids or family.`;
+
+const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+
+/** What the screen gets from the two tools that open it. */
+export type ScreenData =
+  | { view: "picking"; criteria: PartialCriteria }
+  | { view: "homes"; criteria: PartialCriteria; homes: HomeSummary[]; note: string };
+
+export type NextPair = z.infer<typeof NextPair>;
+const NextPair = z.object({
+  pair: Pair.nullable(),
+  homes: z.array(HomeSummary).describe("The two homes, when the pair is homes"),
+  wants: z.array(Feature),
+});
+
+export function createTools({ homes, note, screen, onCall }: Options): McpServer {
+  const server = new McpServer({ name: "dream-house", version: "0.1.0" }, { instructions: INSTRUCTIONS });
+  const byId = new Map(homes.map((h) => [h.id, h]));
+
+  // ChatGPT caches the screen by its URI, so a changed screen needs a new one.
+  const version = createHash("sha256").update(screen).digest("hex").slice(0, 8);
+  const screenUri = `ui://dream-house/${version}.html`;
+
+  function getHomes(ids: string[]): Home[] {
+    const unknown = ids.filter((id) => !byId.has(id));
+    if (unknown.length) throw new Error(`Unknown home IDs: ${unknown.join(", ")}. Use IDs from search_homes.`);
+    return ids.map((id) => byId.get(id)!);
+  }
+
+  /** Runs one tool, reports the call, and gives the answer as both data and text. */
+  function answer<Input, Output extends Record<string, unknown>>(
+    tool: string, run: (input: Input) => Output, text: (output: Output) => string = JSON.stringify,
+  ) {
+    return (input: Input) => {
+      const start = performance.now();
+      const ms = () => Math.round(performance.now() - start);
+      try {
+        const output = run(input);
+        onCall?.({ tool, ms: ms(), input });
+        return { structuredContent: output, content: [{ type: "text" as const, text: text(output) }] };
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        onCall?.({ tool, ms: ms(), input, error: message });
+        return { isError: true, content: [{ type: "text" as const, text: message }] };
+      }
+    };
+  }
+
+  registerAppTool(server, "start_picking", {
+    title: "Start picking",
+    description: "Opens a screen where the person taps between pictures to find out what home they want. "
+      + "Use when they are unsure or can't describe it. Not for a search they already described.",
+    inputSchema: z.object({ criteria: PartialCriteria.describe("Anything they already said. Can be empty") }),
+    annotations: READ_ONLY,
+    _meta: { ui: { resourceUri: screenUri } },
+  }, answer(
+    "start_picking",
+    ({ criteria }: { criteria: PartialCriteria }): ScreenData => ({ view: "picking", criteria }),
+    () => "The picking screen is open. Let the person tap. Their criteria will follow from the screen.",
+  ));
+
+  server.registerTool("search_homes", {
+    title: "Search homes",
+    description: "Finds homes to buy or rent, best match first, and totals per place. "
+      + "Use for every new search, change or comparison of places. Shows nothing on screen.",
+    inputSchema: z.object({
+      criteria: Criteria,
+      offset: z.number().int().min(0).default(0).describe("Skip this many homes to see more"),
+    }),
+    outputSchema: SearchResult.extend({ criteria: Criteria, note: z.string() }),
+    annotations: READ_ONLY,
+  }, answer("search_homes", ({ criteria, offset }: { criteria: Criteria; offset: number }) => ({
+    note, criteria, ...searchHomes(homes, criteria, offset),
+  })));
+
+  registerAppTool(server, "show_homes", {
+    title: "Show homes",
+    description: "Shows homes as picture cards. Use once, after search_homes, with the IDs to show.",
+    inputSchema: z.object({
+      homeIds: z.array(z.string()).min(1).max(8).describe("IDs from search_homes, best first"),
+      criteria: PartialCriteria.describe("The same criteria as the search"),
+    }),
+    annotations: READ_ONLY,
+    _meta: { ui: { resourceUri: screenUri } },
+  }, answer(
+    "show_homes",
+    ({ homeIds, criteria }: { homeIds: string[]; criteria: PartialCriteria }): ScreenData => ({
+      view: "homes", note, criteria, homes: getHomes(homeIds).map((h) => summarize(h, criteria)),
+    }),
+    () => "The homes are on screen. Don't list them again.",
+  ));
+
+  server.registerTool("get_homes", {
+    title: "Get home details",
+    description: "Gets every fact about 1 to 4 homes, with source and date, including weak points and unknowns. "
+      + "Use for questions about a home or to compare homes.",
+    inputSchema: z.object({ homeIds: z.array(z.string()).min(1).max(4).describe("IDs from search_homes") }),
+    annotations: READ_ONLY,
+  }, answer("get_homes", ({ homeIds }: { homeIds: string[] }) => ({ note, homes: getHomes(homeIds) })));
+
+  registerAppTool(server, "next_pair", {
+    title: "Next pair",
+    description: "For the picking screen only. Learns from all taps so far and returns the next pair.",
+    inputSchema: z.object({ criteria: PartialCriteria, picks: z.array(Pick).max(MAX_PICKS) }),
+    outputSchema: NextPair,
+    annotations: READ_ONLY,
+    _meta: { ui: { visibility: ["app"] } },
+  }, answer("next_pair", ({ criteria, picks }: { criteria: PartialCriteria; picks: Pick[] }): NextPair => {
+    const taste = learnTaste(homes, picks);
+    const pair = choosePair(homes, criteria, picks, taste);
+    return {
+      pair,
+      homes: pair?.kind === "homes" ? getHomes([pair.a, pair.b]).map((h) => summarize(h, criteria)) : [],
+      wants: rankWants(taste, criteria),
+    };
+  }));
+
+  registerAppResource(server, "Dream House", screenUri, {}, () => ({
+    contents: [{
+      uri: screenUri,
+      mimeType: RESOURCE_MIME_TYPE,
+      text: screen,
+      _meta: {
+        // The screen loads nothing from outside.
+        ui: { csp: { connectDomains: [], resourceDomains: [] } },
+        "openai/ui": { availableDisplayModes: ["inline", "fullscreen"] },
+      },
+    }],
+  }));
+
+  return server;
+}

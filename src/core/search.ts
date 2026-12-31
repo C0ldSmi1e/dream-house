@@ -1,25 +1,7 @@
-import type { Criteria, Feature, Home, HomeSummary, PartialCriteria } from "./types.ts";
-
-const LOOSENABLE = ["priceMin", "priceMax", "bedsMin", "bathsMin", "musts"] as const;
-export type Loosenable = (typeof LOOSENABLE)[number];
-
-type PlaceResult = {
-  place: string;
-  status: "ready" | "unknown_place";
-  asOf: string | null;
-  total: number;
-  medianPrice: number | null;
-  topMatch: number | null;
-};
-
-export type SearchResult = {
-  /** How many homes fit everything. 0 when `relaxed` is not empty. */
-  total: number;
-  /** Filters we loosened because nothing fit. */
-  relaxed: Loosenable[];
-  homes: HomeSummary[];
-  byPlace: PlaceResult[];
-};
+import {
+  type Criteria, type Feature, type Home, type HomeSummary, LOOSENABLE, type Loosenable, type PartialCriteria,
+  type PlaceResult, type SearchResult,
+} from "./types.ts";
 
 /** How far a home is from a filter, as a share of it. 0 means it fits. */
 function miss(home: Home, c: PartialCriteria, filter: Loosenable): number {
