@@ -10,13 +10,12 @@ services:
       LOG_CALLS: "1" # test plugin only: logs every tool call and what people typed
     volumes:
       - data:/app/data
-    networks: [tunnel]
+    networks: [tunnel-net]
 
 volumes:
   data:
 
 # The network your cloudflared container is on. It reaches the app at http://dream-house:3000.
 networks:
-  tunnel:
+  tunnel-net:
     external: true
-    name: ${TUNNEL_NETWORK:-cloudflared}

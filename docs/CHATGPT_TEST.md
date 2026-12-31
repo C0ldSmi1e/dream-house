@@ -6,19 +6,13 @@ This answers the ChatGPT questions in [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md#8-unte
 
 The app listens on port 3000 inside a container named `dream-house`. No port is opened on the server. Cloudflare Tunnel handles HTTPS.
 
-1. Find the Docker network your cloudflared container is on:
-   ```sh
-   docker inspect <cloudflared container> --format '{{json .NetworkSettings.Networks}}'
-   ```
-   If it only shows `bridge`, container names don't work there. Run `docker network create cloudflared`, add that network to your cloudflared setup and restart it.
-2. Start the app:
+1. Start the app. It joins the existing Docker network `tunnel-net`, which your cloudflared container must be on too:
    ```sh
    git clone https://github.com/C0ldSmi1e/dream-house && cd dream-house
-   echo "TUNNEL_NETWORK=<that network>" >> .env   # skip if it is called cloudflared
    docker compose up -d --build
    ```
-3. In the Cloudflare dashboard, add a hostname to your tunnel with the service `http://dream-house:3000`.
-4. Open `https://<your hostname>/health`. It should say `ok`.
+2. In the Cloudflare dashboard, add a hostname to your tunnel with the service `http://dream-house:3000`.
+3. Open `https://<your hostname>/health`. It should say `ok`.
 
 **Cloudflare settings that can block ChatGPT**
 - **Cloudflare Access:** don't put a login on this hostname. ChatGPT can't pass it.

@@ -36,7 +36,7 @@ Dream House is a ChatGPT plugin that finds real US homes. People react to pictur
 | `bun run dev` | Builds the screen, then runs the server on port 3000 |
 | `bun test` | Runs every `*.test.ts` in `test/` |
 | `bun run check` | Checks types |
-| `docker compose up -d --build` | Runs it like the real server. Needs a Docker network: `docker network create cloudflared`. Files that must survive go in `/app/data` |
+| `docker compose up -d --build` | Runs it like the real server. Needs a Docker network: `docker network create tunnel-net`. Files that must survive go in `/app/data` |
 
 ## Resources
 
