@@ -29,6 +29,8 @@ export const Criteria = z.object({
     .describe("Only features the person says they must have. These remove homes"),
   wants: z.array(Feature).max(10).optional()
     .describe("Features the person would like, most important first. These set the % match"),
+  cheapest: z.boolean().optional()
+    .describe('Lowest price first. Only when they ask for the cheapest, or for "something cheaper" without a price'),
   cannotCheck: z.array(z.string().max(80)).max(5).optional()
     .describe('Wishes that fit no feature, in a few words, such as "sunny kitchen"'),
 });

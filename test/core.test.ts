@@ -86,6 +86,15 @@ test("offset pages through without repeats", () => {
   assert.equal(new Set([...page(0), ...page(8)]).size, 12);
 });
 
+test("cheapest first only when asked, and still after homes that fit for sure", () => {
+  const [dear, cheap] = [home({ garage: "yes" }, { price: 400_000 }), home({}, { price: 100_000 })];
+  const unsure = home({}, { price: 50_000, beds: null });
+  const order = (cheapest?: boolean) =>
+    ids(searchHomes([cheap, unsure, dear], { deal: "buy", bedsMin: 3, wants: ["garage"], cheapest }).homes);
+  assert.deepEqual(order(), [dear.id, cheap.id, unsure.id]);
+  assert.deepEqual(order(true), [cheap.id, dear.id, unsure.id]);
+});
+
 test("compares the towns with the best matches, not only the biggest", () => {
   const big = Array.from({ length: 12 }, (_, i) => [0, 1].map(() => home({}, { place: `Big ${i}, IL` }))).flat();
   const gem = home({ garage: "yes" }, { place: "Gem, IL" });

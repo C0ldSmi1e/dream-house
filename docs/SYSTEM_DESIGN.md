@@ -136,6 +136,7 @@ Counts come from Realtor.com, at 500 per call: Bay Area 6,919 ([San Francisco-Oa
 | `musts` | up to 5 features | Filter homes out |
 | `wants` | up to 10 features, most important first | Set the % match |
 | `cannotCheck` | up to 5 short texts | Wishes we have no data for, such as "sunny kitchen" |
+| `cheapest` | yes or no | Lowest price first, only when asked |
 
 **Features** are a fixed list, so ChatGPT maps free words onto it: `enclosed_porch`, `garage`, `basement`, `fireplace`, `central_air`, `big_yard`, `older_home`, `newer_home`, `single_story`, `no_hoa`, `near_park`, `near_train`, `near_cafe`, `near_grocery`, `quiet_street`, `low_flood_risk`. This is a draft until we see real records.
 

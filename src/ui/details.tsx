@@ -25,7 +25,11 @@ export function Details({ home, summary, pictures, criteria, busy, close, alike,
   const asked = wanted(criteria);
   const others = (value: Fact["value"]) =>
     (Object.keys(home.facts) as Feature[]).filter((f) => home.facts[f].value === value && !asked.includes(f));
-  const weak = others("no").flatMap((f) => WEAK[f] ?? []);
+  const weak = [
+    // Many stand on a rented lot.
+    ...(home.type === "Manufactured" ? ["Price may not include the land"] : []),
+    ...others("no").flatMap((f) => WEAK[f] ?? []),
+  ];
   const unknown = others("unknown").filter((f) => WEAK[f]).map((f) => (f === "no_hoa" ? "HOA" : LABELS[f]));
   const front = typeof pictures === "object" && pictures.homes.find((p) => p.id === home.id)?.frontDate;
   const stats = [
