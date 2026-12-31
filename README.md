@@ -31,7 +31,7 @@ Already know what you want? Type it, and skip the taps.
 ## Limits
 
 - No interior photos. We found no source we're allowed to use.
-- It covers the Bay Area and Chicago area. The first load, in late December 2026, has 13,375 homes for sale and 2,500 for rent.
+- It covers the Bay Area and Chicago area. The first load, in late December 2026, has 13,375 homes for sale and 2,500 for rent. Rentals only cover Alameda, Santa Clara and Cook counties.
 - Garage, basement and fireplace are only known for part of the Chicago area, mostly houses. Elsewhere they show as unknown.
 - Listings are saved copies, so some may be gone. Each shows the date it was last seen.
 
