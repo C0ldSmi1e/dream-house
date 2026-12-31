@@ -1,13 +1,17 @@
 import assert from "node:assert/strict";
+import { Database } from "bun:sqlite";
 import { test } from "bun:test";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { makeTestHomes, TEST_NOTE } from "../src/test-homes.ts";
 import { learnTaste, rankWants } from "../src/core/learn.ts";
+import { createPictures } from "../src/pictures.ts";
 import type { Pick } from "../src/core/types.ts";
 import { createTools, type ToolCall } from "../src/tools.ts";
 
 const homes = makeTestHomes();
+
+const pictures = createPictures({ db: new Database() });
 
 const wantsAfter = (picks: unknown[]) => rankWants(learnTaste(homes, picks as Pick[]), {});
 
@@ -15,7 +19,7 @@ const wantsAfter = (picks: unknown[]) => rankWants(learnTaste(homes, picks as Pi
 async function connect() {
   const calls: ToolCall[] = [];
   const handler = createMcpHandler(() =>
-    createTools({ homes, note: TEST_NOTE, screen: "<p>screen</p>", onCall: (c) => calls.push(c) }));
+    createTools({ homes, note: TEST_NOTE, pictures, screen: "<p>screen</p>", onCall: (c) => calls.push(c) }));
   const client = new Client({ name: "test", version: "1" });
   await client.connect(new StreamableHTTPClientTransport(new URL("http://test/mcp"), {
     fetch: (url, init) => handler.fetch(new Request(url, init)),
@@ -27,15 +31,16 @@ async function connect() {
   return { client, call, calls };
 }
 
-test("offers five read-only tools, with next_pair hidden from ChatGPT", async () => {
+test("offers read-only tools, and hides the screen's own two from ChatGPT", async () => {
   const { client } = await connect();
   assert.ok(client.getInstructions()!.length <= 512, "ChatGPT cares most about the first 512 characters");
   const { tools } = await client.listTools();
   assert.deepEqual(tools.map((t) => t.name).sort(),
-    ["get_homes", "next_pair", "search_homes", "show_homes", "start_picking"]);
+    ["get_homes", "get_pictures", "next_pair", "search_homes", "show_homes", "start_picking"]);
   assert.ok(tools.every((t) => t.annotations?.readOnlyHint));
   const ui = (name: string) => (tools.find((t) => t.name === name)!._meta as any)?.ui;
   assert.deepEqual(ui("next_pair").visibility, ["app"]);
+  assert.deepEqual(ui("get_pictures").visibility, ["app"]);
 
   const screen = await client.readResource({ uri: ui("show_homes").resourceUri });
   assert.equal(screen.contents[0]!.mimeType, "text/html;profile=mcp-app");
@@ -62,6 +67,8 @@ test("a whole conversation: pick, search, cheaper, show, details", async () => {
   assert.deepEqual((await call("start_picking", { criteria: moved, picks })).data, { view: "picking", criteria: moved, picks });
   const pair = (await call("next_pair", { criteria: moved, picks })).data;
   assert.deepEqual(pair.wants, wantsAfter(picks));
+  assert.ok(pair.total > 0);
+  assert.ok(pair.choices.places.includes("Chicago area") && pair.choices.features.includes("garage"));
   assert.ok(pair.homes.every((h: any) => h.place === "Oak Park, IL"));
 
   const first = (await call("search_homes", { criteria: { ...criteria, wants } })).data;

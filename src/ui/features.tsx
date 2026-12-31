@@ -1,35 +1,46 @@
-import {
-  Building2, Coffee, Fan, Flame, Landmark, type LucideIcon, RectangleHorizontal, ShieldCheck, ShoppingBasket,
-  Sofa, SquareStack, TrainFront, TreePine, Trees, VolumeX, Warehouse, WalletCards,
-} from "lucide-react";
 import type { Feature } from "../core/types.ts";
+import { FeaturePicture } from "./feature-picture.tsx";
 
-export const LABELS: Record<Feature, [name: string, icon: LucideIcon]> = {
-  enclosed_porch: ["Enclosed porch", Sofa],
-  garage: ["Garage", Warehouse],
-  basement: ["Basement", SquareStack],
-  fireplace: ["Fireplace", Flame],
-  central_air: ["Central air", Fan],
-  big_yard: ["Big yard", Trees],
-  older_home: ["Older home", Landmark],
-  newer_home: ["Newer home", Building2],
-  single_story: ["One story", RectangleHorizontal],
-  no_hoa: ["No HOA", WalletCards],
-  near_park: ["Near park", TreePine],
-  near_train: ["Near train", TrainFront],
-  near_cafe: ["Near cafe", Coffee],
-  near_grocery: ["Near grocery", ShoppingBasket],
-  quiet_street: ["Quiet street", VolumeX],
-  low_flood_risk: ["Low flood risk", ShieldCheck],
+export const LABELS: Record<Feature, string> = {
+  enclosed_porch: "Enclosed porch",
+  garage: "Garage",
+  basement: "Basement",
+  fireplace: "Fireplace",
+  central_air: "Central air",
+  big_yard: "Big yard",
+  older_home: "Older home",
+  newer_home: "Newer home",
+  single_story: "One story",
+  no_hoa: "No HOA",
+  near_park: "Near park",
+  near_train: "Near train",
+  near_cafe: "Near cafe",
+  near_grocery: "Near grocery",
+  quiet_street: "Quiet street",
+  low_flood_risk: "Low flood risk",
 };
 
-export function Chips({ features, numbered }: { features: Feature[]; numbered?: boolean }) {
+/** Small pictures with one or two words. The ones the person asked for stand out. */
+export function Tiles({ features, asked = [] }: { features: Feature[]; asked?: Feature[] }) {
   return (
-    <ul className="chips">
-      {features.map((f, i) => {
-        const [name, Icon] = LABELS[f];
-        return <li key={f}><Icon size={16} aria-hidden />{numbered && <b>{i + 1}</b>}{name}</li>;
-      })}
+    <ul className="tiles">
+      {features.map((f) => (
+        <li key={f} className={asked.includes(f) ? "asked-for" : undefined}><FeaturePicture feature={f} />{LABELS[f]}</li>
+      ))}
     </ul>
+  );
+}
+
+/** The ranking as numbered pictures. */
+export function Ranking({ features }: { features: Feature[] }) {
+  if (!features.length) return null;
+  return (
+    <ol className="ranking" aria-label="Your ranking">
+      {features.map((f, i) => (
+        <li key={f} title={LABELS[f]}>
+          <FeaturePicture feature={f} /><b>{i + 1}</b><span className="hidden">{LABELS[f]}</span>
+        </li>
+      ))}
+    </ol>
   );
 }
