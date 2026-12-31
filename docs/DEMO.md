@@ -19,7 +19,7 @@ Maya wants a home but can't explain what she wants. She taps, sees her taste, an
 
 | # | Do | Say |
 |---|---|---|
-| 1 | Show an empty chat | "This is Maya. She wants a home, but she can't explain what she wants. Every search tool starts by asking her." |
+| 1 | Show an empty chat | "This is Maya. She wants a home, but she can't explain what she wants. Search tools start by asking her." |
 | 2 | | "She's not alone. In one small study, 42 of 79 people substantially changed what they wanted after rating 12 apartments. People learn by looking." |
 | 3 | Type `@`, pick Dream House, then: **I want to buy a home around Chicago for up to $500k, but I can't explain what I'm looking for** | "So Dream House doesn't ask her to describe it." |
 | 4 | Check that Buy, Chicago area and the budget are set. Tap **Start** | "It heard what she does know." |

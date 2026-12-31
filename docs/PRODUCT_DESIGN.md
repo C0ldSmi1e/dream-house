@@ -80,4 +80,4 @@ The full script is in [DEMO.md](DEMO.md).
 | Does the ranking learn fast enough? | In simulations, the favorite feature reached the top 3 in 55% of runs after 12 taps | Improve it, then try it with real people. Keep manual reordering |
 | Which places does "Anywhere" compare? | The Bay Area and Chicago area, prepared ahead of time | Add more if the call budget allows |
 
-**Next:** build the loader. The RentCast key stays only on Daniel's server. Never commit it.
+**Next:** put it on the server ([DEPLOY.md](DEPLOY.md)), try it on a phone, and record the demo ([DEMO.md](DEMO.md)).
