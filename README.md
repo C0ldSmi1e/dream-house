@@ -35,7 +35,7 @@ Already know what you want? Type it, and skip the taps.
 ## Limits
 
 - No interior photos. We found no source we're allowed to use, so **Look it up** opens a web search for the address.
-- The Bay Area and Chicago area are loaded ahead of time: 16,343 homes in late December 2026. Rentals there cover Alameda, Santa Clara, San Francisco and Cook counties.
+- The Bay Area and Chicago area are loaded ahead of time: 16,333 homes in late December 2026. Rentals there cover Alameda, Santa Clara, San Francisco and Cook counties.
 - Any other US city or ZIP is searched live, up to 500 listings, with only the facts in the listing. On the free data plan, only a few new places fit each month.
 - Garage, basement and fireplace are only known for part of the Chicago area, mostly houses. Elsewhere they show as unknown.
 - Listings are saved copies, so some may be gone. Each shows the date it was last seen.
