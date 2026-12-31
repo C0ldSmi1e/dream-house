@@ -1,9 +1,8 @@
 services:
   app:
     build: .
+    container_name: dream-house
     restart: unless-stopped
-    ports:
-      - "127.0.0.1:3000:3000" # your HTTPS proxy forwards to this
     env_file:
       - path: .env
         required: false
@@ -11,6 +10,12 @@ services:
       LOG_CALLS: "1" # test plugin only: logs every tool call and what people typed
     volumes:
       - data:/app/data
+    networks: [tunnel-net]
 
 volumes:
   data:
+
+# The network your cloudflared container is on. It reaches the app at http://dream-house:3000.
+networks:
+  tunnel-net:
+    external: true
