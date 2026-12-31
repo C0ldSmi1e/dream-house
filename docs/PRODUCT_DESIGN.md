@@ -4,7 +4,7 @@ A ChatGPT plugin that helps people find real US homes, to rent or buy, by reacti
 
 > You don't have to know your dream house. You'll know it when you see it.
 
-- **Stage:** design agreed for now, nothing built yet. Last updated 2026-12-31.
+- **Stage:** built, and tested in ChatGPT on a computer. Last updated 2026-12-31.
 - **Demo:** [clickable mockup](https://claude.ai/artifact/BzyGDVLt62GXFi56dUC4st). Its homes are made up. It shows the feel, not the data.
 - **How we build it:** [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md).
 - **How to read this:** sections 1 to 6 are decided. Section 7 is untested or open, so don't treat it as fact.
@@ -67,6 +67,8 @@ People who know what they want can type it at any point.
 2. She taps through a few pairs.
 3. Her taste appears as a ranked list.
 4. She finds real homes that fit.
+
+The full script is in [DEMO.md](DEMO.md).
 
 ## 7. Untested or open
 
