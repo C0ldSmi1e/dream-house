@@ -1,7 +1,7 @@
 /** The only place that calls RentCast. Every call is counted first, and every response is saved. */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import { Database } from "bun:sqlite";
 
 export type Listing = {
   id: string;
@@ -29,7 +29,7 @@ export async function saleListings(city: string, state: string, options: Options
   if (existsSync(file)) return JSON.parse(readFileSync(file, "utf8"));
 
   if (!options.key) throw new Error("RENTCAST_API_KEY is not set");
-  const db = new DatabaseSync(join(options.dataDir, "dream-house.db"));
+  const db = new Database(join(options.dataDir, "dream-house.db"));
   try {
     const call = countCall(db, query, options.limit);
     const response = await (options.fetch ?? fetch)(`https://api.rentcast.io/v1/listings/sale?${query}`, {
@@ -54,7 +54,7 @@ export async function saleListings(city: string, state: string, options: Options
 }
 
 /** Counts before calling, so failures count too. 31 days covers any billing month. */
-function countCall(db: DatabaseSync, query: string, limit: number): number {
+function countCall(db: Database, query: string, limit: number): number {
   db.exec(`CREATE TABLE IF NOT EXISTS rentcast_calls (
     id INTEGER PRIMARY KEY, at TEXT NOT NULL, query TEXT NOT NULL, results INTEGER, file TEXT)`);
   const since = new Date(Date.now() - 31 * 86_400_000).toISOString();

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
+import { spyOn, test } from "bun:test";
 import { addressKeys } from "../../src/loader/address.ts";
 import { indexAddresses, pickRecord, recordsAt } from "../../src/loader/match.ts";
 import { cookCounty, sfAddress } from "../../src/loader/records.ts";
@@ -57,8 +57,8 @@ test("a match needs exactly one possible home", () => {
   assert.deepEqual(match("14-16 Oak St", "60601", ["no zip"]), { status: "matched", id: "no zip" });
 });
 
-test("Cook County facts use the newest year and combine buildings", async (t) => {
-  t.mock.method(globalThis, "fetch", async (url: string) =>
+test("Cook County facts use the newest year and combine buildings", async () => {
+  const fakeFetch = async (url: string) =>
     Response.json(
       url.includes("3r7i-mrz4")
         ? [{ pin: "2", year: "2026", is_parking_space: true }]
@@ -67,9 +67,9 @@ test("Cook County facts use the newest year and combine buildings", async (t) =>
             { pin: "1", year: "2026", char_yrblt: "1950.0", char_porch: "Frame Enclosed", char_gar1_size: "0 cars" },
             { pin: "1", year: "2025", char_yrblt: "1800.0", char_bsmt: "Full" },
           ],
-    ),
-  );
-  const facts = await cookCounty("Chicago").facts(["1", "2"]);
+    );
+  const spy = spyOn(globalThis, "fetch").mockImplementation(fakeFetch as typeof fetch);
+  const facts = await cookCounty("Chicago").facts(["1", "2"]).finally(() => spy.mockRestore());
   assert.equal(facts.has("2"), false, "parking spaces are not homes");
   const home = facts.get("1")!;
   assert.equal(home.yearBuilt, 1920);
@@ -87,7 +87,7 @@ test("RentCast calls are saved, reused and capped", async () => {
     return calls === 2
       ? new Response("down", { status: 500 })
       : Response.json([{ id: "a" }], { headers: { "X-Total-Count": "1234" } });
-  }) as typeof fetch;
+  }) as unknown as typeof fetch;
   const ask = (city: string) => saleListings(city, "IL", { dataDir, key: "test", limit: 2, fetch: fake });
 
   assert.equal((await ask("Oakville")).total, 1234);
