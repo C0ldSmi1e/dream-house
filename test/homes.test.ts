@@ -6,14 +6,22 @@ import { join } from "node:path";
 import { spyOn, test } from "bun:test";
 import { searchHomes } from "../src/core/search.ts";
 import { liveHomes } from "../src/homes.ts";
+import { circleAround, type FindAround } from "../src/loader/around.ts";
+import type { Offer } from "../src/loader/profile.ts";
 import { parsePlace } from "../src/loader/rentcast.ts";
 import { openStore, replaceHomes } from "../src/store.ts";
 import { makeTestHomes } from "../src/test-homes.ts";
 
 spyOn(console, "error").mockImplementation(() => {});
+spyOn(console, "log").mockImplementation(() => {});
+
+const mapped: FindAround = async (_db, offers) => new Map(offers.map((offer) => [offer, {
+  nearby: [{ what: "Park", minutesWalk: 4 }], footprint: 1_000, quietStreet: true, lowFloodRisk: true,
+  release: "2026-12-16.0", checkedOn: "2026-12-31",
+}]));
 
 /** RentCast with 3 listings in any place, except where it fails. */
-function setup() {
+function setup(findAround: FindAround = async () => new Map(), liveLimit?: number) {
   const dataDir = mkdtempSync(join(tmpdir(), "dream-house-"));
   const db = openStore(dataDir);
   replaceHomes(db, makeTestHomes(6));
@@ -27,9 +35,10 @@ function setup() {
     return Response.json([1, 2, 3].map((n) => ({
       id: `${zipCode}-${n}`, addressLine1: `${n} Oak St`, city: "Austin", state: "TX", zipCode,
       status: "Active", price: 400_000 + n, lastSeenDate: new Date().toISOString(),
+      latitude: 30.27, longitude: -97.74,
     })));
   };
-  const start = () => liveHomes({ db, dataDir, key: "test", fetch: fake as unknown as typeof fetch });
+  const start = () => liveHomes({ db, dataDir, key: "test", findAround, liveLimit, fetch: fake as unknown as typeof fetch });
   return { db, asked, start, homes: start() };
 }
 
@@ -86,6 +95,37 @@ test("a failed or refused load is reported, never hidden", async () => {
   assert.deepEqual(refused, [{ place: "Austin, TX", status: "live_limit_reached" }]);
   const result = searchHomes(homes.all(), { deal: "buy", places: ["Austin, TX"] }, 0, refused);
   assert.deepEqual([result.total, result.byPlace[0]!.status], [0, "live_limit_reached"]);
+});
+
+test("map facts arrive after the listings, and survive a restart", async () => {
+  const { homes, start } = setup(mapped);
+  await homes.load(["Austin, TX"], "buy");
+  await Bun.sleep(20);
+  for (const all of [homes.all(), start().all()]) {
+    const austin = all.filter((h) => h.place === "Austin, TX");
+    assert.deepEqual(austin.map((h) => [h.facts.near_park.value, h.facts.low_flood_risk.value]), Array(3).fill(["yes", "yes"]));
+  }
+});
+
+test("without map facts, the listings still show and later places still load", async () => {
+  const { homes } = setup(async () => { throw new Error("maps are down"); });
+  await homes.load(["Austin, TX"], "buy");
+  await homes.load(["78702"], "buy");
+  await Bun.sleep(20);
+  assert.equal(searchHomes(homes.all(), { deal: "buy", places: ["Austin, TX"] }).total, 6);
+});
+
+test("the monthly call limit can be changed", async () => {
+  const { homes } = setup(undefined, 1);
+  assert.deepEqual(await homes.load(["78701"], "buy"), []);
+  assert.deepEqual(await homes.load(["78702"], "buy"), [{ place: "78702", status: "live_limit_reached" }]);
+});
+
+test("one wrong location doesn't stretch the map", () => {
+  const at = (latitude: number, longitude: number) => ({ listing: { latitude, longitude } }) as Offer;
+  const circle = circleAround([at(30.2, -97.7), at(30.3, -97.7), at(30.4, -97.7), at(45, -120)])!;
+  assert.ok(circle.miles < 20);
+  assert.equal(circleAround([]), null);
 });
 
 test("city names get the capitals RentCast needs", () => {

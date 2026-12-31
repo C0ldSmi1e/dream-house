@@ -11,7 +11,7 @@ export const PAGE_SIZE = 500;
 export const FRESH_DAYS = 7;
 /** Hard stops. 50 calls are free, and extra ones cost money. A load leaves some calls for live searches. */
 const LOAD_LIMIT = 38;
-const LIVE_LIMIT = 45;
+export const LIVE_LIMIT = 45;
 const LIVE_DAYS = 30;
 /** A dropped connection is worth another try. A slow or refused call is not. */
 const TRIES = 3;
@@ -71,7 +71,7 @@ export async function fetchPage(area: Area, deal: Deal, n: number, load: string,
 }
 
 /** The newest listings in one US city ("Austin, TX") or ZIP, in one call at most. Saved for a month. */
-export async function fetchPlace(place: string, deal: Deal, options: Options): Promise<ListingPage | null> {
+export async function fetchPlace(place: string, deal: Deal, options: Options & { liveLimit?: number }): Promise<ListingPage | null> {
   const where = parsePlace(place);
   if (!where) return null;
   const name = "zipCode" in where ? where.zipCode : `${where.city}, ${where.state}`;
@@ -83,7 +83,7 @@ export async function fetchPlace(place: string, deal: Deal, options: Options): P
   }
   // Someone is waiting, so it gives up sooner and never tries twice.
   return fetchListings(
-    { deal, where, place: name, offset: 0, file }, { ...options, limit: LIVE_LIMIT, tries: 1, timeout: 45_000 });
+    { deal, where, place: name, offset: 0, file }, { ...options, limit: options.liveLimit ?? LIVE_LIMIT, tries: 1, timeout: 45_000 });
 }
 
 /** RentCast only finds a city spelled with capitals. */

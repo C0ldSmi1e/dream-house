@@ -18,6 +18,9 @@ Fill in `.env` yourself, and never commit it:
 |---|---|
 | `GOOGLE_MAPS_KEY`, `GOOGLE_MAPS_SECRET` | Both or neither. Without them, homes show free USDA aerial photos and no street view |
 | `RENTCAST_API_KEY` | For live searches outside the Bay Area and Chicago area. Without it, those say the place isn't loaded |
+| `RENTCAST_MONTHLY_CALLS` | Optional. Live searches stop here, 45 by default. Calls past 50 cost $0.20 each, so 150 means at most $20 a month |
+
+Leave about 1.5 GB of memory free. Each new place reads public maps for about 20 seconds.
 
 After changing `.env`, run `docker compose up -d` again.
 
@@ -40,7 +43,7 @@ The homes are in one file, built on your Mac. Copying it costs no RentCast calls
    ```
    "No homes loaded, so using made-up ones" means the file isn't in place.
 
-**Use the RentCast key on one machine only.** Each machine keeps its own count, so two could pass the 50 free calls and cost money. The first load used 38, and live search stops at 45. That leaves 7 new places until late January 2027.
+**Use the RentCast key on one machine only.** Each machine keeps its own count, so two could pass the 50 free calls and cost money. The first load used 38, and live search stops at 45 by default. That leaves 7 new places until late January 2027.
 
 ## 3. Connect Cloudflare
 

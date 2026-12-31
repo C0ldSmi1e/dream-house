@@ -1,10 +1,12 @@
 /**
  * What is around each home, from Overture Maps (free, https://docs.overturemaps.org). Read straight from their
- * public files with DuckDB, which takes about a minute per area. Needs the dev dependencies.
+ * public files with DuckDB, which takes about 20 seconds for a city and a minute for a prepared area.
  */
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { DuckDBInstance } from "@duckdb/node-api";
 import { z } from "zod";
-import type { Area } from "./areas.ts";
+import type { Circle } from "./areas.ts";
 
 export type Point = { lat: number; lon: number };
 export type Surroundings = {
@@ -38,9 +40,9 @@ export async function latestRelease(): Promise<string> {
   return newest;
 }
 
-export async function mapFacts(area: Area, points: Point[], release: string): Promise<MapFacts> {
+export async function mapFacts(circle: Circle, points: Point[], release: string): Promise<MapFacts> {
   const db = await (await DuckDBInstance.create()).connect();
-  const { lat, lon, miles } = area.circle;
+  const { lat, lon, miles } = circle;
   const south = lat - miles / 69;
   const west = lon - miles / (69 * Math.cos((lat * Math.PI) / 180));
   const box = `bbox.xmin BETWEEN ${west} AND ${2 * lon - west} AND bbox.ymin BETWEEN ${south} AND ${2 * lat - south}`;
@@ -51,6 +53,7 @@ export async function mapFacts(area: Area, points: Point[], release: string): Pr
 
   const unique = [...new Map(points.map((p) => [`${p.lat},${p.lon}`, p])).values()];
   await db.run(`
+    SET memory_limit = '512MB'; SET temp_directory = '${join(tmpdir(), "dream-house-maps")}'; SET threads = 2;
     INSTALL httpfs; LOAD httpfs; INSTALL spatial; LOAD spatial;
     CREATE SECRET (TYPE s3, PROVIDER config, REGION 'us-west-2');
     CREATE TABLE homes AS SELECT lat, lon, ${metres("ST_Point(lon, lat)")} AS g
