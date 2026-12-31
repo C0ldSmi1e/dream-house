@@ -27,7 +27,7 @@ export function HomeCard({ home, pictures, asked, only, pick, busy, children }: 
       <Tiles features={features} asked={asked} />
       <div className="facts">
         <strong>{money(home.price)}</strong>
-        <span><BedDouble size={18} aria-label="Beds" /> {home.beds ?? "?"}</span>
+        <span><BedDouble size={18} aria-label="Beds" /> {home.beds === 0 ? "Studio" : home.beds ?? "?"}</span>
         <span><Bath size={18} aria-label="Baths" /> {home.baths ?? "?"}</span>
         {!pick && home.match !== null && <strong className="match">{home.match}%</strong>}
         {pick && children}

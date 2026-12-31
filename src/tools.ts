@@ -90,6 +90,7 @@ export function createTools({ homes, note, pictures, screen, onCall }: Options):
   server.registerTool("search_homes", {
     title: "Search homes",
     description: "Finds homes to buy or rent, best match first, and totals per place. "
+      + "Search only for what the person said, and never add limits of your own. "
       + "Use for every new search, change or comparison of places. Shows nothing on screen, so call show_homes right after. "
       + "Don't search the web for wishes we can't check, unless they ask.",
     inputSchema: z.object({
