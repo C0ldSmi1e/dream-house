@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { fixedHomes, liveHomes } from "./homes.ts";
 import { findAround } from "./loader/around.ts";
+import { prepareMaps } from "./loader/maps.ts";
 import { createPictures } from "./pictures.ts";
 import { DATA_DIR, settings } from "./settings.ts";
 import { openStore } from "./store.ts";
@@ -14,7 +15,7 @@ const REAL_NOTE = "Real listings, but some may be gone by now. Outside the Bay A
 // Prepared areas are read once, so restart the server after a load.
 const real = liveHomes({
   db: openStore(DATA_DIR), dataDir: DATA_DIR,
-  key: settings.RENTCAST_API_KEY, liveLimit: settings.RENTCAST_MONTHLY_CALLS, findAround,
+  key: settings.RENTCAST_API_KEY, liveLimit: settings.RENTCAST_MONTHLY_CALLS, findAround, prepareMaps,
 });
 const count = real.all().length;
 const { homes, note } = count ? { homes: real, note: REAL_NOTE } : { homes: fixedHomes(makeTestHomes()), note: TEST_NOTE };
