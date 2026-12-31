@@ -34,7 +34,7 @@ The homes are in one file, built on your Mac. Copying it costs no RentCast calls
    docker compose run --rm -T app sh -c 'cat > data/dream-house.db' < dream-house.db
    docker compose restart app
    ```
-3. Check the log. It should say `16343 real homes`, or more after live searches:
+3. Check the log. It should say `16333 real homes`, or more after live searches:
    ```sh
    docker logs dream-house | grep homes
    ```
