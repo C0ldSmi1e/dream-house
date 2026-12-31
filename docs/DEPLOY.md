@@ -17,7 +17,7 @@ Fill in `.env` yourself, and never commit it:
 | Setting | Needed? |
 |---|---|
 | `GOOGLE_MAPS_KEY`, `GOOGLE_MAPS_SECRET` | Both or neither. Without them, homes show free aerial photos and no street view |
-| `RENTCAST_API_KEY` | Only to load new listings |
+| `RENTCAST_API_KEY` | For live searches outside the Bay Area and Chicago area. Without it, those say the place isn't loaded |
 
 After changing `.env`, run `docker compose up -d` again.
 
@@ -34,13 +34,13 @@ The homes are in one file, built on your Mac. Copying it costs no RentCast calls
    docker compose run --rm -T app sh -c 'cat > data/dream-house.db' < dream-house.db
    docker compose restart app
    ```
-3. Check the start of the log. It should say how many real homes it has:
+3. Check the log. It should say `16343 real homes`, or more after live searches:
    ```sh
    docker logs dream-house | grep homes
    ```
    "No homes loaded, so using made-up ones" means the file isn't in place.
 
-From then on, use the RentCast key on one machine only. Two machines would each keep their own count and could pass the free limit.
+**Use the RentCast key on one machine only.** Each machine keeps its own count, so two could pass the 50 free calls and cost money. The first load used 38, and live search stops at 45. That leaves 7 new places until late January 2027.
 
 ## 3. Connect Cloudflare
 
@@ -73,5 +73,6 @@ Then open the plugin in ChatGPT, select **Refresh**, and start a new chat. Old c
 
 ## Before you share the link
 
+- **Live searches are shared.** Anyone with the link can use up the 7 new places. The Bay Area and Chicago area keep working. To save the places for yourself, leave out the RentCast key until you record.
 - **Turn off the log.** `LOG_CALLS: "1"` in `compose.yaml` records what people type. Set it to `"0"`, then run `docker compose up -d`.
 - **Check the Google caps** if you added the key: 300 signed requests a day for each of the two APIs, and 0 unsigned.

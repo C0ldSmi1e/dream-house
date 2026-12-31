@@ -34,6 +34,8 @@ Maya wants a home but can't explain what she wants. She taps, sees her taste, an
 
 **Short on time?** Skip 9 and 11.
 
+**Want to show the whole US?** After 11, type **Now the same in Austin, TX**. This searches live, needs the RentCast key, and uses one of the few new places left. Try the city once before you record. After that it is saved for a month.
+
 ## If something goes wrong
 
 | Problem | Do |
