@@ -1,35 +1,19 @@
 /** Finds the one public record that belongs to a listing, or says why there isn't one. */
 
 export type AddressRecord = { id: string; keys: string[]; zip?: string };
-export type AddressIndex = Map<string, AddressRecord[]>;
+export type Candidate = { id: string; zip: string | null };
 export type Match =
   | { status: "matched"; id: string }
   | { status: "no address" | "wrong ZIP" | "no home facts" | "several records" | "rebuilt since" };
 
-export function indexAddresses(records: AddressRecord[]): AddressIndex {
-  const index: AddressIndex = new Map();
-  for (const record of records) {
-    for (const key of record.keys) {
-      const sameKey = index.get(key);
-      if (sameKey) sameKey.push(record);
-      else index.set(key, [record]);
-    }
-  }
-  return index;
-}
-
-/** Records at the listing's address, before looking at ZIP. */
-export function recordsAt(keys: string[], index: AddressIndex): AddressRecord[] {
-  return [...new Set(keys.flatMap((key) => index.get(key) ?? []))];
-}
-
 /**
+ * `records` are the ones at the listing's address, before looking at ZIP.
  * ZIP is compared only when both sides have one.
  * `hasFacts` leaves out side lots and parking spaces that share a home's address.
  * If two records could fit, neither is used.
  */
 export function pickRecord(
-  records: AddressRecord[],
+  records: Candidate[],
   zip: string | undefined,
   hasFacts: (id: string) => boolean,
   isRebuilt: (id: string) => boolean,

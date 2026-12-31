@@ -1,37 +1,35 @@
 import { Database } from "bun:sqlite";
-import { mkdirSync } from "node:fs";
+import { join } from "node:path";
 import { createMcpHandler } from "@modelcontextprotocol/server";
-import { z } from "zod";
 import { createPictures } from "./pictures.ts";
+import { DATA_DIR, settings } from "./settings.ts";
+import { openStore, readHomes } from "./store.ts";
 import { makeTestHomes, TEST_NOTE } from "./test-homes.ts";
 import { createTools, type ToolCall } from "./tools.ts";
 
-const homes = makeTestHomes();
-const screen = await Bun.file(new URL("../dist/index.html", import.meta.url)).text();
+const REAL_NOTE = "These are real listings, last seen on each home's asOf date. Some may be gone by now.";
 
-// Off unless asked for, because the input holds what people typed.
-const onCall = process.env.LOG_CALLS === "1"
+// Read once. Restart the server after a load.
+const real = readHomes(openStore(DATA_DIR));
+const { homes, note } = real.length ? { homes: real, note: REAL_NOTE } : { homes: makeTestHomes(), note: TEST_NOTE };
+console.log(real.length ? `${real.length} real homes` : "No homes loaded, so using made-up ones");
+
+const screen = await Bun.file(new URL("../dist/index.html", import.meta.url)).text();
+const onCall = settings.LOG_CALLS
   ? (call: ToolCall) => console.log(JSON.stringify({ at: new Date().toISOString(), ...call }))
   : undefined;
 
-// Without both, the screen shows free government aerial photos.
-const settings = z.object({
-  GOOGLE_MAPS_KEY: z.string().optional(),
-  GOOGLE_MAPS_SECRET: z.string().optional(),
-}).parse(process.env);
 const { GOOGLE_MAPS_KEY: key, GOOGLE_MAPS_SECRET: secret } = settings;
 if (!key !== !secret) throw new Error("Set both GOOGLE_MAPS_KEY and GOOGLE_MAPS_SECRET, or neither");
-
-mkdirSync("data", { recursive: true });
 const pictures = createPictures({
-  db: new Database("data/pictures.sqlite"),
-  google: key && secret ? { key, secret } : undefined,
+  db: new Database(join(DATA_DIR, "pictures.sqlite")),
+  google: key ? { key, secret } : undefined,
 });
 
-const mcp = createMcpHandler(() => createTools({ homes, note: TEST_NOTE, pictures, screen, onCall }));
+const mcp = createMcpHandler(() => createTools({ homes, note, pictures, screen, onCall }));
 
 const server = Bun.serve({
-  port: process.env.PORT ?? 3000,
+  port: settings.PORT,
   routes: {
     "/mcp": (request) => mcp.fetch(request),
     "/health": new Response("ok"),
