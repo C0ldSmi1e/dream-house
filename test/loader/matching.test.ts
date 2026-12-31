@@ -81,21 +81,22 @@ test("Cook County facts use the newest year and combine buildings", async () => 
 
 test("RentCast calls are saved, reused and capped", async () => {
   const dataDir = mkdtempSync(join(tmpdir(), "rentcast-"));
+  const ok = () => Response.json([{ id: "a" }], { headers: { "X-Total-Count": "1234" } });
   let calls = 0;
-  const fake = (async () => {
-    calls++;
-    return calls === 2
-      ? new Response("down", { status: 500 })
-      : Response.json([{ id: "a" }], { headers: { "X-Total-Count": "1234" } });
-  }) as unknown as typeof fetch;
-  const ask = (city: string) => saleListings(city, "IL", { dataDir, key: "test", limit: 2, fetch: fake });
+  const ask = (city: string, answer: () => Response) => {
+    const fake = async () => (calls++, answer());
+    return saleListings(city, "IL", { dataDir, key: "test", limit: 2, fetch: fake as unknown as typeof fetch });
+  };
 
-  assert.equal((await ask("Oakville")).total, 1234);
-  assert.equal((await ask("Oakville")).listings.length, 1);
+  assert.equal((await ask("Oakville", ok)).total, 1234);
+  assert.equal((await ask("Oakville", ok)).listings.length, 1);
   assert.equal(calls, 1, "the second request used the saved copy");
-  await assert.rejects(ask("Elmville"), /500/);
-  await assert.rejects(ask("Elmville"), /limit reached/);
-  assert.equal(calls, 2, "failed calls count, and the third was refused");
+
+  await assert.rejects(ask("Elmville", () => new Response("no plan", { status: 403 })), /403/);
+  const timeout = () => { throw new Error("timed out"); };
+  await assert.rejects(ask("Elmville", timeout), /timed out/, "the refused call was not counted");
+  await assert.rejects(ask("Elmville", ok), /limit reached/, "the timeout was counted");
+  assert.equal(calls, 3);
 });
 
 test("the report counts houses apart from condos", () => {

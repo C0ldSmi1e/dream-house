@@ -37,7 +37,11 @@ export async function saleListings(city: string, state: string, options: Options
       signal: AbortSignal.timeout(120_000),
     });
     const body = await response.text();
-    if (!response.ok) throw new Error(`RentCast answered ${response.status}: ${body.slice(0, 300)}`);
+    if (!response.ok) {
+      // RentCast bills only 200s, so a refused call is taken off the count. A timeout stays on it.
+      db.prepare("DELETE FROM rentcast_calls WHERE id = ?").run(call);
+      throw new Error(`RentCast answered ${response.status}: ${body.slice(0, 300)}`);
+    }
 
     const total = response.headers.get("X-Total-Count");
     const page: ListingPage = {
@@ -53,7 +57,7 @@ export async function saleListings(city: string, state: string, options: Options
   }
 }
 
-/** Counts before calling, so failures count too. 31 days covers any billing month. */
+/** Counts before calling, so a call that never answers still counts. 31 days covers any billing month. */
 function countCall(db: Database, query: string, limit: number): number {
   db.exec(`CREATE TABLE IF NOT EXISTS rentcast_calls (
     id INTEGER PRIMARY KEY, at TEXT NOT NULL, query TEXT NOT NULL, results INTEGER, file TEXT)`);
