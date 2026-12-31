@@ -39,7 +39,7 @@ export function pickRecord(
   if (!sameZip.length) return { status: "wrong ZIP" };
   const homes = [...new Set(sameZip.map((r) => r.id))].filter(hasFacts);
   if (!homes.length) return { status: "no home facts" };
-  if (homes.length > 1) return { status: "several records" | "rebuilt since" };
+  if (homes.length > 1) return { status: "several records" };
   if (isRebuilt(homes[0]!)) return { status: "rebuilt since" };
   return { status: "matched", id: homes[0]! };
 }

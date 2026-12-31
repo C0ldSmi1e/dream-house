@@ -24,7 +24,7 @@ type Options = { dataDir: string; key: string | undefined; limit: number; fetch?
 export async function saleListings(city: string, state: string, options: Options): Promise<ListingPage> {
   const folder = join(options.dataDir, "rentcast");
   mkdirSync(folder, { recursive: true });
-  const query = new URLSearchParams({ city, state, limit: "500", includeTotalCount: "true" }).toString();
+  const query = new URLSearchParams({ city, state, status: "Active", limit: "500", includeTotalCount: "true" }).toString();
   const file = join(folder, `sale-${city}-${state}.json`.replaceAll(" ", "-").toLowerCase());
   if (existsSync(file)) return JSON.parse(readFileSync(file, "utf8"));
 
