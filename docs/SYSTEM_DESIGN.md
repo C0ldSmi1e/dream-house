@@ -93,14 +93,14 @@ One account, 50 calls a month. [The terms](https://www.rentcast.io/terms-api) (s
 | Bay Area sale listings | up to 14 |
 | Chicago area sale listings | up to 16 |
 | Rentals, partial | 5 |
-| Live searches elsewhere | 9 |
+| Live searches elsewhere | 7 |
 | Never used, safety margin | 5 |
 
 Counts come from Realtor.com, at 500 per call: Bay Area 6,919 ([San Francisco-Oakland](https://fred.stlouisfed.org/series/ACTLISCOU41860) plus [San Jose](https://fred.stlouisfed.org/series/ACTLISCOU41940)) and [Cook County](https://fred.stlouisfed.org/data/ACTLISCOU17031) 8,403. RentCast can't search by county, so we search one circle per area: 40 miles for the Bay Area, 25 for Chicago. Its own totals look far too high, so we don't rely on them. Results come newest-seen first, and we stop at homes not seen for 7 days. If the calls run out first, we keep the freshest homes.
 
 **No surprise bills**
 - RentCast has [no hard cap](https://developers.rentcast.io/reference/billing-and-pricing) and charges [$0.20 per extra call](https://www.rentcast.io/api), so we enforce our own.
-- Every call goes through one function. It adds 1 to a counter in SQLite *before* calling and refuses at 45. Refused calls come off again, because RentCast [bills only successful ones](https://developers.rentcast.io/reference/billing-and-pricing). A timeout still counts. The count covers the last 31 days, which is safe for any billing date.
+- Every call goes through one function. It adds 1 to a counter in SQLite *before* calling and refuses at 38, which leaves 7 for live searches and 5 as a safety margin. Refused calls come off again, because RentCast [bills only successful ones](https://developers.rentcast.io/reference/billing-and-pricing). A timeout still counts. The count covers the last 31 days, which is safe for any billing date.
 - The key lives only in `.env` on the server. It never goes in git, chat, logs or a second machine.
 - Every raw response is saved. Development and tests replay saved copies and never call RentCast.
 - One search can use at most 1 live call. When they run out, we say so and offer places already loaded.

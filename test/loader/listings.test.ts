@@ -27,7 +27,7 @@ test("RentCast calls are saved, reused, counted and capped", async () => {
   let calls = 0;
   const ask = (n: number, answer: () => Response) => {
     const fake = async () => (calls++, answer());
-    return fetchPage(AREAS[0]!, "buy", n, "test", { db, dataDir, key: "test", fetch: fake as unknown as typeof fetch });
+    return fetchPage(AREAS[0]!, "buy", n, "test", { db, dataDir, key: "test", fetch: fake as unknown as typeof fetch, pause: 0 });
   };
   const ok = () => Response.json([listing()]);
   const used = () => (db.prepare("SELECT count(*) AS n FROM rentcast_calls").get() as { n: number }).n;
@@ -42,10 +42,14 @@ test("RentCast calls are saved, reused, counted and capped", async () => {
   await assert.rejects(ask(1, () => { throw new Error("timed out"); }), /timed out/);
   assert.equal(used(), 2, "a timeout may be billed");
 
+  const drop = () => { throw Object.assign(new Error("dropped"), { code: "ECONNRESET" }); };
+  await assert.rejects(ask(1, drop), /dropped/);
+  assert.equal(used(), 5, "a dropped connection is tried 3 times, and each try counts");
+
   const insert = db.prepare("INSERT INTO rentcast_calls (at, query) VALUES (?, '')");
-  while (used() < 45) insert.run(new Date().toISOString());
-  await assert.rejects(ask(1, ok), /limit reached: 45 of 45/);
-  assert.equal(calls, 3);
+  while (used() < 38) insert.run(new Date().toISOString());
+  await assert.rejects(ask(1, ok), /limit reached: 38 of 38/);
+  assert.equal(calls, 6);
 });
 
 test("paging stops at a short page or at homes not seen lately", () => {

@@ -9,8 +9,10 @@ import type { Area } from "./areas.ts";
 export const PAGE_SIZE = 500;
 /** RentCast calls everything "active" until it notices otherwise, so we only trust what it saw lately. */
 export const FRESH_DAYS = 7;
-/** Hard stop, below the 50 free calls. Extra calls cost money. */
-const CALL_LIMIT = 45;
+/** Hard stop. 50 calls are free, and this leaves some for live searches. Extra calls cost money. */
+const CALL_LIMIT = 38;
+/** A dropped connection is worth another try. A slow or refused call is not. */
+const TRIES = 3;
 
 // Only what we use. Agent names and contacts are never read.
 export const Listing = z.object({
@@ -45,7 +47,7 @@ export const ListingPage = z.object({
 });
 export type ListingPage = z.infer<typeof ListingPage>;
 
-type Options = { db: Database; dataDir: string; key: string; fetch?: typeof fetch };
+type Options = { db: Database; dataDir: string; key: string; fetch?: typeof fetch; pause?: number };
 
 const ENDPOINT = { buy: "sale", rent: "rental/long-term" } satisfies Record<Deal, string>;
 const FILE_START = { buy: "sale", rent: "rent" } satisfies Record<Deal, string>;
@@ -70,11 +72,22 @@ export async function fetchPage(area: Area, deal: Deal, n: number, load: string,
   }).toString();
 
   const { db } = options;
-  const call = countCall(db, `${ENDPOINT[deal]}?${query}`);
-  const response = await (options.fetch ?? fetch)(`https://api.rentcast.io/v1/listings/${ENDPOINT[deal]}?${query}`, {
-    headers: { Accept: "application/json", "X-Api-Key": options.key },
-    signal: AbortSignal.timeout(300_000),
-  });
+  const send = async (attempt = 1): Promise<{ call: number; response: Response }> => {
+    const call = countCall(db, `${ENDPOINT[deal]}?${query}`);
+    try {
+      const response = await (options.fetch ?? fetch)(`https://api.rentcast.io/v1/listings/${ENDPOINT[deal]}?${query}`, {
+        headers: { Accept: "application/json", "X-Api-Key": options.key },
+        signal: AbortSignal.timeout(300_000),
+      });
+      return { call, response };
+    } catch (error) {
+      const dropped = (error as { code?: string }).code === "ECONNRESET";
+      if (!dropped || attempt === TRIES) throw error;
+      await Bun.sleep(options.pause ?? 5_000);
+      return send(attempt + 1);
+    }
+  };
+  const { call, response } = await send();
   const body = await response.text();
   if (!response.ok) {
     // RentCast bills only 200s, so a refused call is taken off the count. A timeout stays on it.
