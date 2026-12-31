@@ -76,7 +76,7 @@ flowchart TB
 
 | Feature | Yes when |
 |---|---|
-| `enclosed_porch`, `garage`, `basement`, `fireplace`, `central_air`, `single_story` | The county record says so |
+| `enclosed_porch`, `garage`, `basement`, `fireplace`, `central_air`, `single_story` | The county record says so. Floors are unknown for flats |
 | `older_home`, `newer_home` | Built before 1940, or from 2000 on |
 | `no_hoa` | The listing says the fee is 0. A missing fee is unknown |
 | `near_park`, `near_train`, `near_cafe`, `near_grocery` | At most 10 minutes on foot, estimated from the straight line |

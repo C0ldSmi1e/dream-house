@@ -27,20 +27,22 @@ const SF = "https://data.sf.gov/resource";
 
 // The sources leave empty fields out, and send most numbers as text.
 const text = z.union([z.string(), z.number().transform(String)]).nullish();
+/** Some rows say "2026.0" */
+const Year = z.coerce.number().transform(String);
 const flag = z.boolean().nullish();
 const YearCount = z.object({ year: z.coerce.number(), rows: z.coerce.number() });
 const CookAddress = z.object({ row_id: z.string(), pin: z.string(), prop_address_full: text, prop_address_zipcode_1: text });
 const CookHouse = z.object({
-  pin: z.string(), year: z.coerce.string(), char_yrblt: text, char_bldg_sf: text, char_beds: text, char_porch: text,
+  pin: z.string(), year: Year, char_yrblt: text, char_bldg_sf: text, char_beds: text, char_porch: text,
   char_gar1_size: text, char_bsmt: text, char_frpl: text, char_air: text, char_type_resd: text, char_land_sf: text,
 });
 const CookCondo = z.object({
-  pin: z.string(), year: z.coerce.string(), char_yrblt: text, char_unit_sf: text, char_bedrooms: text,
+  pin: z.string(), year: Year, char_yrblt: text, char_unit_sf: text, char_bedrooms: text,
   is_parking_space: flag, is_common_area: flag,
 });
 const SfAddress = z.object({ row_id: z.string(), parcel_number: z.string(), property_location: text });
 const SfHome = z.object({
-  parcel_number: z.string(), closed_roll_year: z.coerce.string(), year_property_built: text, property_area: text,
+  parcel_number: z.string(), closed_roll_year: Year, year_property_built: text, property_area: text,
   number_of_bedrooms: text, number_of_stories: text, basement_area: text, lot_area: text,
 });
 

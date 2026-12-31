@@ -85,6 +85,14 @@ test("the listing comes first, records fill gaps, and the rest stays unknown", (
   assert.equal(home.facts.no_hoa.value, "unknown", "a missing fee is not proof of no fee");
 });
 
+test("floors are unknown for a flat, because records may mean the flat or the building", () => {
+  const facts = { year: "2026", yearBuilt: null, size: null, beds: null, lot: null, features: { single_story: true } };
+  const build = (propertyType: string) =>
+    buildHome({ deal: "buy", area: "Bay Area", listing: listing({ propertyType }) }, { source: "County", facts }, null);
+  assert.equal(build("Single Family").facts.single_story.value, "yes");
+  assert.equal(build("Condo").facts.single_story.value, "unknown");
+});
+
 test("map facts: walks, yards and flood risk", () => {
   const around = {
     nearby: [{ what: "Park", minutesWalk: 10 }, { what: "Cafe", minutesWalk: 11 }],

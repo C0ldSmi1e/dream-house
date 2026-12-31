@@ -62,10 +62,10 @@ test("Cook County facts use the newest year and combine buildings", async () => 
   const fakeFetch = async (url: string) =>
     Response.json(
       url.includes("3r7i-mrz4")
-        ? [{ pin: "2", year: "2026", is_parking_space: true }]
+        ? [{ pin: "2", year: "2026.0", is_parking_space: true }]
         : [
-            { pin: "1", year: "2026", char_yrblt: "1920.0", char_beds: "3", char_porch: "None", char_gar1_size: "0 cars", char_bsmt: "Slab" },
-            { pin: "1", year: "2026", char_yrblt: "1950.0", char_porch: "Frame Enclosed", char_gar1_size: "0 cars" },
+            { pin: "1", year: "2026.0", char_yrblt: "1920.0", char_beds: "3", char_porch: "None", char_gar1_size: "0 cars", char_bsmt: "Slab" },
+            { pin: "1", year: "2026.0", char_yrblt: "1950.0", char_porch: "Frame Enclosed", char_gar1_size: "0 cars" },
             { pin: "1", year: "2025", char_yrblt: "1800.0", char_bsmt: "Full" },
           ],
     );
@@ -73,6 +73,7 @@ test("Cook County facts use the newest year and combine buildings", async () => 
   const facts = await cookCounty().facts(["1", "2"]).finally(() => spy.mockRestore());
   assert.equal(facts.has("2"), false, "parking spaces are not homes");
   const home = facts.get("1")!;
+  assert.equal(home.year, "2026");
   assert.equal(home.yearBuilt, 1920);
   assert.equal(home.size, null);
   assert.equal(home.features.enclosed_porch, true);

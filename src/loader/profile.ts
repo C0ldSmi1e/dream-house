@@ -48,6 +48,7 @@ function withoutShares<T extends Offer>(offers: T[]): T[] {
   });
 }
 
+const UNKNOWN: Fact = { value: "unknown", source: null, asOf: null };
 const OLD_BEFORE = 1940;
 const NEW_FROM = 2000;
 const BIG_YARD_SQFT = 4_000;
@@ -64,13 +65,20 @@ const TYPES: { [type: string]: Home["type"] } = {
 export function buildHome({ deal, area, listing }: Offer, record: Record | null, around: Around | null): Home {
   const asOf = listing.lastSeenDate.slice(0, 10);
   const facts = Object.fromEntries(FEATURES.map((f): [Feature, Fact] =>
-    [f, { value: "unknown", source: null, asOf: null }])) as Home["facts"];
+    [f, UNKNOWN])) as Home["facts"];
   const set = (f: Feature, value: boolean | null | undefined, source: string, date: string) => {
     if (value != null) facts[f] = { value: value ? "yes" : "no", source, asOf: date };
   };
 
+  // Some flats are listed as "Single Family". A unit number says otherwise.
+  const listedType = TYPES[listing.propertyType ?? ""] ?? null;
+  const type = listedType === "House" && listing.addressLine2 ? null : listedType;
+  const isFlat = !!listing.addressLine2 || type === "Condo" || type === "Apartment";
+
   if (record) {
     for (const f of FEATURES) set(f, record.facts.features[f], record.source, record.facts.year);
+    // For a flat, the record may count the floors of the flat or of the building.
+    if (isFlat) facts.single_story = UNKNOWN;
   }
   const listedYear = known(listing.yearBuilt);
   const yearBuilt = listedYear ?? record?.facts.yearBuilt ?? null;
@@ -82,9 +90,6 @@ export function buildHome({ deal, area, listing }: Offer, record: Record | null,
   // A listing without a fee may just leave it out, so that stays unknown.
   if (listing.hoa?.fee != null) set("no_hoa", listing.hoa.fee === 0, "Listing", asOf);
 
-  // Some flats are listed as "Single Family". A unit number says otherwise.
-  const type = TYPES[listing.propertyType ?? ""] ?? null;
-  const isUnit = !!listing.addressLine2;
   if (around) {
     const map = (f: Feature, value: boolean | null) => set(f, value, "Overture Maps", around.release.slice(0, 10));
     for (const [f, what] of NEARBY) {
@@ -93,14 +98,14 @@ export function buildHome({ deal, area, listing }: Offer, record: Record | null,
     map("quiet_street", around.quietStreet);
     // An estimate: the lot minus the building on it. A flat's lot is shared, so it stays unknown.
     const lot = known(listing.lotSize) ?? record?.facts.lot;
-    if (!isUnit && type !== "Condo" && type !== "Apartment" && lot && around.footprint) {
+    if (!isFlat && lot && around.footprint) {
       map("big_yard", lot - around.footprint >= BIG_YARD_SQFT);
     }
     set("low_flood_risk", around.lowFloodRisk, "FEMA", around.checkedOn);
   }
 
   // Zero beds is a studio in a flat, and a gap anywhere else.
-  const beds = listing.bedrooms === 0 && !isUnit ? null : listing.bedrooms;
+  const beds = listing.bedrooms === 0 && !isFlat ? null : listing.bedrooms;
 
   return {
     id: homeId(deal, listing.id),
@@ -110,7 +115,7 @@ export function buildHome({ deal, area, listing }: Offer, record: Record | null,
     area,
     location: listing.latitude != null && listing.longitude != null
       ? { lat: listing.latitude, lon: listing.longitude } : null,
-    type: type === "House" && isUnit ? null : type,
+    type,
     deal,
     price: listing.price,
     beds: beds ?? record?.facts.beds ?? null,
