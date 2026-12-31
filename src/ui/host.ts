@@ -1,5 +1,5 @@
 import type { App } from "@modelcontextprotocol/ext-apps/react";
-import type { HomeSummary, PartialCriteria } from "../core/types.ts";
+import type { HomeSummary, PartialCriteria, Pick } from "../core/types.ts";
 
 /** Calls one of our tools. Failures throw, so the screen can show them. */
 export async function call<T>(app: App, name: string, args: Record<string, unknown>): Promise<T> {
@@ -11,15 +11,29 @@ export async function call<T>(app: App, name: string, args: Record<string, unkno
   return result.structuredContent as T;
 }
 
+type Note = {
+  /** What the person said, plus what the taps taught */
+  search: PartialCriteria;
+  /** Only what the person said */
+  said: PartialCriteria;
+  picks: Pick[];
+  shown?: HomeSummary[];
+};
+
 /** Replaces the one hidden note that keeps ChatGPT in step with the screen. */
-export async function tellChatGPT(app: App, criteria: PartialCriteria, shown: HomeSummary[] = []) {
+export async function tellChatGPT(app: App, { search, said, picks, shown = [] }: Note) {
   if (!app.getHostCapabilities()?.updateModelContext) return;
   const homes = shown.map(({ id, address }, i) => `${i + 1}. ${address} (${id})`).join("; ");
   await app.updateModelContext({
     content: [{
       type: "text",
-      text: `Newest Dream House criteria, from the person's taps: ${JSON.stringify(criteria)}\n`
-        + `Homes on screen, in order: ${homes || "none"}`,
+      text: [
+        "The person is picking in Dream House.",
+        `To search: criteria ${JSON.stringify(search)}`,
+        `To carry on picking after a change: start_picking with criteria ${JSON.stringify(said)} plus the change, `
+          + `and picks ${JSON.stringify(picks)}`,
+        `Homes on screen, in order: ${homes || "none"}`,
+      ].join("\n"),
     }],
   });
 }
