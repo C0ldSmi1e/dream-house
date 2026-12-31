@@ -25,14 +25,14 @@ export function HomeCard({ home, pictures, asked, only, pick, busy, children }: 
     <article className="card">
       <HomePictures home={home} pictures={pictures} />
       <Tiles features={features} asked={asked} />
-      {!pick && <p className="where quiet">{home.place}</p>}
       <div className="facts">
         <strong>{money(home.price)}</strong>
         <span><BedDouble size={18} aria-label="Beds" /> {home.beds ?? "?"}</span>
         <span><Bath size={18} aria-label="Baths" /> {home.baths ?? "?"}</span>
         {!pick && home.match !== null && <strong className="match">{home.match}%</strong>}
-        {children}
+        {pick && children}
       </div>
+      {!pick && <div className="facts where"><span className="quiet">{home.place}</span>{children}</div>}
       {pick && <button className="pick" disabled={busy} onClick={pick} aria-label={`Pick ${home.address}, ${money(home.price)}`} />}
     </article>
   );

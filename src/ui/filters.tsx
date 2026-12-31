@@ -13,7 +13,7 @@ type Props = {
 export function Filters({ criteria: c, choices, change, rooms }: Props) {
   const beds = c.bedsMax === undefined ? c.bedsMin || 0 : undefined;
   // A place they named in the chat shows too, even while its homes load.
-  const places = [...new Set([...(c.places ?? []), ...(choices?.places ?? [])])];
+  const places = [...new Set([...(choices?.places ?? []), ...(c.places ?? [])])];
   return (
     <>
       <Group name="Rent or buy">

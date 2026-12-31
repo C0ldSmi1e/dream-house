@@ -98,8 +98,9 @@ section > button { justify-self: start; }
 .card .tiles { padding: 8px 8px 0; }
 .card .pick { position: absolute; inset: 0; border: 0; border-radius: 16px; background: none; outline-offset: -3px; opacity: 1; }
 .card .link { position: relative; margin-left: auto; font-size: 14px; }
-.where { padding: 6px 12px 0; }
 .facts { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; margin-top: auto; padding: 4px 4px 4px 12px; }
+.facts:has(+ .where) { padding-top: 10px; padding-bottom: 0; }
+.where { margin-top: 0; }
 .facts span { display: inline-flex; align-items: center; gap: 4px; }
 .match { color: var(--accent); }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }

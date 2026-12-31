@@ -7,7 +7,7 @@ import { Filters } from "./filters.tsx";
 import { count } from "./format.ts";
 import { HomeCard } from "./home-card.tsx";
 import { Credit, usePictures } from "./home-pictures.tsx";
-import { type Found, Homes } from "./homes.tsx";
+import { Asked, type Found, Homes } from "./homes.tsx";
 import { call, goFullscreen, tellChatGPT, useRun, useTop } from "./host.ts";
 import { Problem } from "./problem.tsx";
 import { useDetails } from "./use-details.tsx";
@@ -51,10 +51,9 @@ export function Picker({ app, start, startPicks, fullscreen }: Props) {
   // Also carries on from earlier taps, when the screen reopens after a change.
   useEffect(() => { load(said, picks); }, []);
 
+  const roundDone = picks.length > 0 && picks.length % ROUND === 0;
   const begin = () => run(async () => {
     setInChat(!(await goFullscreen(app)));
-    // After a full round, go back to the list, where the homes are one tap away.
-    const roundDone = picks.length > 0 && picks.length % ROUND === 0;
     if (view === "start") setView(next?.pair && !roundDone ? "pick" : "list");
   });
 
@@ -74,8 +73,18 @@ export function Picker({ app, start, startPicks, fullscreen }: Props) {
     setFound(homes);
     await tellChatGPT(app, { search: homes.criteria, picking: { said, picks }, shown: homes.result.homes });
   }
-  const seeHomes = () => run(async () =>
-    showHomes({ criteria, result: await call(app, "search_homes", { criteria }, SearchResult) }));
+  const seeHomes = () => run(async () => {
+    const small = !fullscreen && !(await goFullscreen(app));
+    const result = await call(app, "search_homes", { criteria }, SearchResult);
+    setInChat(small);
+    setView("list");
+    await showHomes({ criteria, result });
+  });
+  const see = next && (
+    <button className="main" disabled={busy || !said.deal} onClick={seeHomes}>
+      {next.total ? `Show ${count(next.total, "home")}` : "Show closest homes"}
+    </button>
+  );
 
   useTop(`${view} ${view === "pick" && picks.length} ${!!found} ${!!details.view}`);
 
@@ -90,7 +99,7 @@ export function Picker({ app, start, startPicks, fullscreen }: Props) {
     return (
       <section className="intro" aria-busy={busy}>
         <h2>{started ? "Your picks so far" : "What feels like home?"}</h2>
-        {started ? <Ranking features={[...musts, ...wants]} /> : <Filters criteria={said} choices={next?.choices} change={change} />}
+        {started ? <><Asked criteria={said} /><Ranking features={[...musts, ...wants]} /></> : <Filters criteria={said} choices={next?.choices} change={change} />}
         {problem}
         {busy && !!places.length && <p className="quiet wait" role="status">Finding homes in {places.join(" and ")}</p>}
         {!busy && missing.map(({ place, status }) => (
@@ -100,7 +109,9 @@ export function Picker({ app, start, startPicks, fullscreen }: Props) {
             </>}
           </p>
         ))}
-        <button className="main" disabled={busy || !said.deal || !next || noHomes} onClick={begin}>{started ? "Continue" : "Start"}</button>
+        {started
+          ? <div className="row">{!noHomes && see}<button disabled={busy || !next} onClick={begin}>{roundDone ? "Your list" : "Keep picking"}</button></div>
+          : <button className="main" disabled={busy || !said.deal || !next || noHomes} onClick={begin}>Start</button>}
       </section>
     );
   }
@@ -115,12 +126,7 @@ export function Picker({ app, start, startPicks, fullscreen }: Props) {
   }
   if (details.view) return <>{details.view}{problem}</>;
 
-  const { pair, total } = next;
-  const see = (
-    <button className="main" disabled={busy || !said.deal} onClick={seeHomes}>
-      {total ? `Show ${count(total, "home")}` : "Show closest homes"}
-    </button>
-  );
+  const { pair } = next;
   if (view === "list" || !pair) {
     return (
       <section aria-busy={busy}>

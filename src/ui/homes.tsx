@@ -79,7 +79,7 @@ export function Homes({ app, start, picking, children }: Props) {
 }
 
 /** Shows what was searched, so a wrong repeat by ChatGPT is easy to spot. */
-function Asked({ criteria: c }: { criteria: PartialCriteria }) {
+export function Asked({ criteria: c }: { criteria: PartialCriteria }) {
   const parts = [
     c.deal === "buy" ? "Buy" : c.deal === "rent" && "Rent",
     ...(c.places ?? []),
