@@ -18,6 +18,7 @@ Dream House is a ChatGPT plugin that finds real US homes. People react to pictur
 5. **Prove it works.** Run it, test what could break, and say what you didn't check.
 6. **Check the docs, not your memory.** ChatGPT plugins change often.
 7. **Write for people.** Clear names, short docs, small PRs. Lead with the point.
+8. **File names are kebab-case**, such as `top-bar.tsx`.
 
 ## Hard limits
 
@@ -27,14 +28,14 @@ Dream House is a ChatGPT plugin that finds real US homes. People react to pictur
 
 ## Commands
 
-Needs Node 22.18 or newer. Node runs the TypeScript directly, so only the screen has a build step.
+[Bun](https://bun.com/docs) 1.4 is the runtime, package manager, bundler and test runner. Don't add Node, npm or Vite. Bun runs the TypeScript directly, so only the screen has a build step.
 
 | Command | Does |
 |---|---|
-| `npm install` | Installs everything |
-| `npm run dev` | Builds the screen, then runs the server on port 3000 |
-| `npm test` | Runs `test/**/*.test.ts` |
-| `npm run check` | Checks types |
+| `bun install` | Installs everything |
+| `bun run dev` | Builds the screen, then runs the server on port 3000 |
+| `bun test` | Runs every `*.test.ts` in `test/` |
+| `bun run check` | Checks types |
 | `docker compose up -d --build` | Runs it like the real server. Files that must survive go in `/app/data` |
 
 ## Resources

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { createMcpHandler } from "@modelcontextprotocol/server";
-import { makeTestHomes, TEST_NOTE } from "../src/testHomes.ts";
+import { makeTestHomes, TEST_NOTE } from "../src/test-homes.ts";
 import { createTools, type ToolCall } from "../src/tools.ts";
 
 const homes = makeTestHomes();

@@ -2,7 +2,7 @@ import { Bath, BedDouble } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Feature, HomeSummary } from "../core/types.ts";
 import { Chips } from "./features.tsx";
-import { HouseDrawing } from "./HouseDrawing.tsx";
+import { HouseDrawing } from "./house-drawing.tsx";
 
 /** Good features only. Details has the weak points. */
 export function HomeCard({ home, features, children }: { home: HomeSummary; features: Feature[]; children?: ReactNode }) {

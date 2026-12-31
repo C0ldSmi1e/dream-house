@@ -2,9 +2,8 @@ import { type App as Host, useApp } from "@modelcontextprotocol/ext-apps/react";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { ScreenData } from "../tools.ts";
-import { Homes } from "./Homes.tsx";
-import { Picker } from "./Picker.tsx";
-import "./style.css";
+import { Homes } from "./homes.tsx";
+import { Picker } from "./picker.tsx";
 
 function Screen() {
   const [data, setData] = useState<ScreenData>();

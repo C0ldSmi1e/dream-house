@@ -3,8 +3,8 @@ import { useState } from "react";
 import type { Answer, Criteria, Deal, PartialCriteria, Pick, SearchResult } from "../core/types.ts";
 import type { NextPair } from "../tools.ts";
 import { Chips, LABELS } from "./features.tsx";
-import { HomeCard } from "./HomeCard.tsx";
-import { Homes } from "./Homes.tsx";
+import { HomeCard } from "./home-card.tsx";
+import { Homes } from "./homes.tsx";
 import { call, goFullscreen, messageOf, tellChatGPT } from "./host.ts";
 
 type Props = { app: App; start: PartialCriteria; fullscreen: boolean };

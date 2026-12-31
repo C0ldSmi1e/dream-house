@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { registerAppResource, registerAppTool, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
 import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
@@ -45,7 +44,7 @@ export function createTools({ homes, note, screen, onCall }: Options): McpServer
   const byId = new Map(homes.map((h) => [h.id, h]));
 
   // ChatGPT caches the screen by its URI, so a changed screen needs a new one.
-  const version = createHash("sha256").update(screen).digest("hex").slice(0, 8);
+  const version = Bun.hash(screen).toString(16);
   const screenUri = `ui://dream-house/${version}.html`;
 
   function getHomes(ids: string[]): Home[] {

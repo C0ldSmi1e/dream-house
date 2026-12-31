@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "bun:test";
 import { choosePair, learnTaste, MAX_PICKS, rankWants } from "../src/core/learn.ts";
 import { matchPercent, searchHomes } from "../src/core/search.ts";
 import { FEATURES, type Feature, type Home, type Pick } from "../src/core/types.ts";

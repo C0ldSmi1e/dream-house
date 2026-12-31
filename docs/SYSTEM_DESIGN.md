@@ -34,8 +34,8 @@ flowchart TB
 | Part | Its one job | Built with |
 |---|---|---|
 | ChatGPT | Turns words into criteria and explains results. Never invents homes | - |
-| Screen | Turns taps into criteria, keeps the taps, loads photos | React |
-| Tools | Check input, call the parts below, shape the answer. No logic | TypeScript, MCP over HTTPS at `/mcp` |
+| Screen | Turns taps into criteria, keeps the taps, loads photos | React, bundled by Bun |
+| Tools | Check input, call the parts below, shape the answer. No logic | TypeScript on [Bun](https://bun.com/docs), MCP over HTTPS at `/mcp` |
 | Core | Filters, ranks, learns. Pure functions, no network or database | TypeScript |
 | Home store | Homes, facts, RentCast call count | SQLite file on a Docker volume |
 | Loader | Builds home profiles. The only part that fetches outside data | A command in the same container |

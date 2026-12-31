@@ -2,9 +2,9 @@ import type { App } from "@modelcontextprotocol/ext-apps/react";
 import { type ReactNode, useState } from "react";
 import type { Feature, Home, HomeSummary, PartialCriteria } from "../core/types.ts";
 import { Chips, LABELS } from "./features.tsx";
-import { HomeCard } from "./HomeCard.tsx";
+import { HomeCard } from "./home-card.tsx";
 import { call, goFullscreen, messageOf } from "./host.ts";
-import { HouseDrawing } from "./HouseDrawing.tsx";
+import { HouseDrawing } from "./house-drawing.tsx";
 
 type Props = { app: App; homes: HomeSummary[]; criteria: PartialCriteria; children?: ReactNode };
 
