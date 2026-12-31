@@ -20,7 +20,7 @@ const CITIES: City[] = [
 ];
 
 // Like the real sources: the Bay Area has no free records for these.
-const NOT_IN_BAY_AREA: Feature[] = ["porch", "garage", "basement", "fireplace", "central_air"];
+const NOT_IN_BAY_AREA: Feature[] = ["enclosed_porch", "garage", "basement", "fireplace", "central_air"];
 
 const NEARBY = {
   near_park: "Park", near_train: "Train", near_cafe: "Cafe", near_grocery: "Grocery",
@@ -47,7 +47,7 @@ export function makeTestHomes(perCity = 60): Home[] {
     const near = (what: string) => nearby.find((n) => n.what === what)!.minutesWalk <= 10;
 
     const is: Record<Feature, boolean> = {
-      porch: chance(0.45),
+      enclosed_porch: chance(0.45),
       garage: chance(0.5),
       basement: chance(0.5),
       fireplace: chance(0.35),

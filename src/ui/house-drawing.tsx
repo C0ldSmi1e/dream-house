@@ -26,7 +26,7 @@ export function HouseDrawing({ home }: { home: HomeSummary }) {
         : <path d={`M80 ${top}L145 ${top - 42}L210 ${top}Z`} fill="#5b4a46" />}
       {(top === 70 ? [82, 114] : [114]).flatMap((y) => [100, 172].map((x) => window(x, y)))}
       <rect x="135" y="118" width="20" height="34" fill="#5b3a2e" />
-      {has("porch") && <path d="M88 110H202V116H88ZM92 116V152M126 116V152M164 116V152M198 116V152" fill="#fff" stroke="#fff" strokeWidth="4" />}
+      {has("enclosed_porch") && <path d="M88 110H202V116H88ZM92 116V152M126 116V152M164 116V152M198 116V152" fill="#fff" stroke="#fff" strokeWidth="4" />}
       {has("garage") && <><rect x="200" y="112" width="50" height="40" fill={wall} /><path d="M206 122h38v30h-38zM206 132h38M206 142h38" fill="#f4f4f1" stroke="#b9bcb8" /></>}
       {has("basement") && <rect x="100" y="146" width="22" height="7" fill="#33464e" />}
     </svg>
