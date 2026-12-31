@@ -7,10 +7,13 @@ import {
 function miss(home: Home, c: PartialCriteria, filter: Loosenable): number {
   // Unknown is not a miss. Those homes stay, but rank last.
   const under = (value: number | null, min = 0) => (value !== null && value < min ? (min - value) / min : 0);
+  const over = (value: number | null, max = Infinity) =>
+    (value !== null && value > max ? (value - max) / Math.max(max, 1) : 0);
   switch (filter) {
     case "priceMin": return under(home.price, c.priceMin);
-    case "priceMax": return c.priceMax && home.price > c.priceMax ? home.price / c.priceMax - 1 : 0;
+    case "priceMax": return over(home.price, c.priceMax);
     case "bedsMin": return under(home.beds, c.bedsMin);
+    case "bedsMax": return over(home.beds, c.bedsMax);
     case "bathsMin": return under(home.baths, c.bathsMin);
     case "musts": {
       const musts = c.musts ?? [];
@@ -41,7 +44,7 @@ export function findHomes(homes: Home[], c: PartialCriteria): { homes: Home[]; r
 /** How many of the filters we can't check for this home. */
 function countUnsure(home: Home, c: PartialCriteria): number {
   const musts = (c.musts ?? []).filter((f) => home.facts[f].value === "unknown").length;
-  return musts + Number(!!c.bedsMin && home.beds === null) + Number(!!c.bathsMin && home.baths === null);
+  return musts + Number(!!(c.bedsMin || c.bedsMax !== undefined) && home.beds === null) + Number(!!c.bathsMin && home.baths === null);
 }
 
 /** Yes counts 1, unknown 0.5, no 0. Wants higher in the list weigh more. */

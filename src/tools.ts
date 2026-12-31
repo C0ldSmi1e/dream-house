@@ -19,17 +19,17 @@ type Options = {
 const INSTRUCTIONS = `Dream House helps people find a US home to buy or rent.
 - Unsure what they want? Call start_picking, don't ask many questions.
 - They know? Call search_homes, then show_homes once with the best IDs.
-- Send the whole criteria every time. "Cheaper" is the same criteria with a lower priceMax.
-- Start from the newest criteria, including any the screen shared.
+- Send all criteria every time, starting from the newest, including the screen's.
+- They change something while picking? Call start_picking with the change and their picks.
 - Only mention homes the tools return.
-- Put wishes that fit no feature in cannotCheck, and say we can't check them.
+- Wishes that fit no feature go in cannotCheck; say so.
 - Never ask about kids or family.`;
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 
 /** What the screen gets from the two tools that open it. */
 export type ScreenData =
-  | { view: "picking"; criteria: PartialCriteria }
+  | { view: "picking"; criteria: PartialCriteria; picks: Pick[] }
   | { view: "homes"; criteria: PartialCriteria; homes: HomeSummary[]; note: string };
 
 export type NextPair = z.infer<typeof NextPair>;
@@ -75,13 +75,20 @@ export function createTools({ homes, note, screen, onCall }: Options): McpServer
   registerAppTool(server, "start_picking", {
     title: "Start picking",
     description: "Opens a screen where the person taps between pictures to find out what home they want. "
-      + "Use when they are unsure or can't describe it. Not for a search they already described.",
-    inputSchema: z.object({ criteria: PartialCriteria.describe("Anything they already said. Can be empty") }),
+      + "Use when they are unsure or can't describe it. Not for a search they already described. "
+      + "If they change something while picking, such as the place, call it again to carry on with their taps.",
+    inputSchema: z.object({
+      criteria: PartialCriteria.describe("Only what they said, not what the taps taught. Can be empty"),
+      picks: z.array(Pick).max(MAX_PICKS).default([]).describe("Their taps so far, copied from the screen's note"),
+    }),
     annotations: READ_ONLY,
     _meta: { ui: { resourceUri: screenUri } },
   }, answer(
     "start_picking",
-    ({ criteria }: { criteria: PartialCriteria }): ScreenData => ({ view: "picking", criteria }),
+    ({ criteria, picks }: { criteria: PartialCriteria; picks: Pick[] }): ScreenData => {
+      learnTaste(homes, picks); // Refuses homes that don't exist
+      return { view: "picking", criteria, picks };
+    },
     () => "The picking screen is open. Let the person tap. Their criteria will follow from the screen.",
   ));
 
