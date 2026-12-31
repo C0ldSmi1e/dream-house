@@ -74,6 +74,12 @@ test("places match a city, ZIP or area in any case, and unknown ones say so", ()
   assert.equal(nowhere.byPlace[0]!.status, "unknown_place");
 });
 
+test("equal homes come newest first, not cheapest first", () => {
+  const old = home({}, { listedOn: "2026-01-01", price: 100_000 });
+  const fresh = home({}, { listedOn: "2026-12-01" });
+  assert.deepEqual(ids(searchHomes([old, home({}, { listedOn: null }), fresh], { deal: "buy" }).homes).slice(0, 2), [fresh.id, old.id]);
+});
+
 test("offset pages through without repeats", () => {
   const homes = Array.from({ length: 12 }, () => home());
   const page = (offset: number) => ids(searchHomes(homes, { deal: "buy" }, offset).homes);

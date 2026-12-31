@@ -86,6 +86,9 @@ export function summarize(home: Home, c: PartialCriteria): HomeSummary {
   };
 }
 
+/** Cheapest first would open with the oddest listings. */
+const newer = (a: Home, b: Home) => (b.listedOn ?? "").localeCompare(a.listedOn ?? "");
+
 export function searchHomes(all: Home[], c: Criteria, offset = 0, notLoaded: NotLoaded = [], limit = 8): SearchResult {
   const found = findHomes(all, c);
   const best = found.homes
@@ -96,7 +99,7 @@ export function searchHomes(all: Home[], c: Criteria, offset = 0, notLoaded: Not
       match: matchPercent(home, c.wants) ?? 0,
     }))
     .sort((a, b) =>
-      a.far - b.far || a.unsure - b.unsure || b.match - a.match || a.home.price - b.home.price);
+      a.far - b.far || a.unsure - b.unsure || b.match - a.match || newer(a.home, b.home) || a.home.price - b.home.price);
 
   const fits = found.relaxed.length ? [] : found.homes;
   return {
