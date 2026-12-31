@@ -94,6 +94,12 @@ export function searchHomes(all: Home[], c: Criteria, offset = 0, limit = 8): Se
 function byPlace(all: Home[], fits: Home[], c: Criteria): PlaceResult[] {
   const asked = c.places?.length ? c.places : [...new Set(all.map((h) => h.area))];
   const rows = new Map<string, PlaceResult>();
+  // An area can have a hundred cities. Only the ones with the most homes that fit are compared.
+  const cities = (here: Home[]) => {
+    const fitting = Map.groupBy(fits, (h) => h.place);
+    const count = (place: string) => fitting.get(place)?.length ?? 0;
+    return [...new Set(here.map((h) => h.place))].sort((a, b) => count(b) - count(a)).slice(0, MAX_CITIES);
+  };
   for (const name of asked) {
     const here = all.filter((h) => isIn(h, name));
     if (!here.length) {
@@ -102,7 +108,7 @@ function byPlace(all: Home[], fits: Home[], c: Criteria): PlaceResult[] {
       });
     }
     // An area is broken down into its cities, so they can be compared.
-    for (const place of isZip(name) && here.length ? [name] : new Set(here.map((h) => h.place))) {
+    for (const place of isZip(name) && here.length ? [name] : cities(here)) {
       const fitting = fits.filter((h) => isIn(h, place));
       const prices = fitting.map((h) => h.price).sort((a, b) => a - b);
       const matches = fitting.map((h) => matchPercent(h, c.wants)).filter((m) => m !== null);
@@ -118,6 +124,8 @@ function byPlace(all: Home[], fits: Home[], c: Criteria): PlaceResult[] {
   }
   return [...rows.values()];
 }
+
+const MAX_CITIES = 10;
 
 function median(sorted: number[]): number | null {
   const middle = sorted.length / 2;

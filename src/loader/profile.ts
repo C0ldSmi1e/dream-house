@@ -1,0 +1,110 @@
+/** Turns listings and public records into home profiles. Pure functions. */
+import { FEATURES, type Deal, type Fact, type Feature, type Home } from "../core/types.ts";
+import { areaAt } from "./areas.ts";
+import { isFresh, Listing, type ListingPage } from "./rentcast.ts";
+import type { Facts } from "./records.ts";
+
+export type Offer = { deal: Deal; area: string; listing: Listing };
+export type Record = { source: string; facts: Facts };
+
+/** The usable listings from all saved pages, and why the others were left out. */
+export function pickListings(pages: { deal: Deal; page: ListingPage }[]) {
+  const skipped = { unreadable: 0, "outside the areas": 0, "empty land": 0, "not seen lately": 0, "price too low to be a whole home": 0 };
+  const newest = new Map<string, Offer & { fetchedAt: string }>();
+  const latestFetch = new Map<string, string>();
+
+  for (const { deal, page: { fetchedAt, listings } } of pages) {
+    for (const row of listings) {
+      const { data: listing } = Listing.safeParse(row);
+      if (!listing) { skipped.unreadable++; continue; }
+      const area = listing.latitude != null && listing.longitude != null
+        ? areaAt(listing.latitude, listing.longitude)?.name : undefined;
+      if (!area) { skipped["outside the areas"]++; continue; }
+      if (listing.propertyType === "Land") { skipped["empty land"]++; continue; }
+
+      const group = `${deal} ${area}`;
+      if (fetchedAt > (latestFetch.get(group) ?? "")) latestFetch.set(group, fetchedAt);
+      const key = `${deal} ${listing.id}`;
+      if (fetchedAt >= (newest.get(key)?.fetchedAt ?? "")) newest.set(key, { deal, area, listing, fetchedAt });
+    }
+  }
+
+  const fresh = [...newest.values()].filter(({ deal, area, listing }) =>
+    listing.status === "Active" && isFresh(listing.lastSeenDate, latestFetch.get(`${deal} ${area}`)!));
+  skipped["not seen lately"] = newest.size - fresh.length;
+  const whole = withoutShares(fresh);
+  skipped["price too low to be a whole home"] = fresh.length - whole.length;
+  return { offers: whole.map(({ deal, area, listing }): Offer => ({ deal, area, listing })), skipped };
+}
+
+/** Parking spots and shares of a holiday flat are listed as homes, at a tiny part of the usual price in their ZIP. */
+function withoutShares<T extends Offer>(offers: T[]): T[] {
+  const prices = Map.groupBy(offers, (o) => `${o.deal} ${o.listing.zipCode}`);
+  return offers.filter((o) => {
+    const sorted = prices.get(`${o.deal} ${o.listing.zipCode}`)!.map((p) => p.listing.price).sort((a, b) => a - b);
+    return sorted.length < 5 || o.listing.price >= sorted[Math.floor(sorted.length / 2)]! * 0.1;
+  });
+}
+
+const OLD_BEFORE = 1940;
+const NEW_FROM = 2000;
+const TYPES: { [type: string]: Home["type"] } = {
+  "Single Family": "House", Townhouse: "Townhouse", Condo: "Condo",
+  Apartment: "Apartment", "Multi-Family": "Multi-family", Manufactured: "Manufactured",
+};
+
+/** Listing first for size, beds and year. Records fill the gaps and add the features. */
+export function buildHome({ deal, area, listing }: Offer, record: Record | null): Home {
+  const asOf = listing.lastSeenDate.slice(0, 10);
+  const facts = Object.fromEntries(FEATURES.map((f): [Feature, Fact] =>
+    [f, { value: "unknown", source: null, asOf: null }])) as Home["facts"];
+  const set = (f: Feature, value: boolean | null | undefined, source: string, date: string) => {
+    if (value != null) facts[f] = { value: value ? "yes" : "no", source, asOf: date };
+  };
+
+  if (record) {
+    for (const f of FEATURES) set(f, record.facts.features[f], record.source, record.facts.year);
+  }
+  const listedYear = known(listing.yearBuilt);
+  const yearBuilt = listedYear ?? record?.facts.yearBuilt ?? null;
+  if (yearBuilt) {
+    const [source, date] = listedYear || !record ? ["Listing", asOf] : [record.source, record.facts.year];
+    set("older_home", yearBuilt < OLD_BEFORE, source, date);
+    set("newer_home", yearBuilt >= NEW_FROM, source, date);
+  }
+  // A listing without a fee may just leave it out, so that stays unknown.
+  if (listing.hoa?.fee != null) set("no_hoa", listing.hoa.fee === 0, "Listing", asOf);
+
+  // Some flats are listed as "Single Family". A unit number says otherwise.
+  const type = TYPES[listing.propertyType ?? ""] ?? null;
+  const isUnit = !!listing.addressLine2;
+  // Zero beds is a studio in a flat, and a gap anywhere else.
+  const beds = listing.bedrooms === 0 && !isUnit ? null : listing.bedrooms;
+
+  return {
+    id: homeId(deal, listing.id),
+    address: [listing.addressLine1, listing.addressLine2].filter(Boolean).join(", "),
+    place: `${listing.city}, ${listing.state}`,
+    zip: listing.zipCode,
+    area,
+    location: listing.latitude != null && listing.longitude != null
+      ? { lat: listing.latitude, lon: listing.longitude } : null,
+    type: type === "House" && isUnit ? null : type,
+    deal,
+    price: listing.price,
+    beds: beds ?? record?.facts.beds ?? null,
+    baths: known(listing.bathrooms),
+    sqft: known(listing.squareFootage) ?? record?.facts.size ?? null,
+    yearBuilt,
+    listedOn: listing.listedDate?.slice(0, 10) ?? null,
+    asOf,
+    listingOffice: listing.listingOffice?.name ?? null,
+    nearby: [],
+    facts,
+  };
+}
+
+const known = (value: number | null | undefined) => value || null;
+
+/** Short, so ChatGPT can repeat it, and the same after every load. */
+export const homeId = (deal: Deal, listingId: string) => `h${Bun.hash(`${deal} ${listingId}`).toString(36).slice(0, 9)}`;
