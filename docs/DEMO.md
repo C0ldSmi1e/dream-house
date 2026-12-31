@@ -6,7 +6,7 @@ About 2 minutes, in ChatGPT on a computer. **Say** is your voice, **Do** is what
 
 Maya wants a home but can't explain what she wants. She taps, sees her taste, and finds real homes.
 
-**What Maya likes, so your taps are consistent:** a garage, a big yard, a park nearby, a quiet street. Tap the side with more of these. If both have the same number, tap **Both**. If neither has any, tap **Neither**.
+**What Maya likes, so your taps are consistent:** a garage, a big yard, a park nearby, a quiet street. Tap the side with more of these. On a tie, tap **Both**. If neither has any, tap **Neither**. In a trial run of the matching with the December 2026 homes, six taps put garage, big yard and park in the top three.
 
 ## Before you record
 
@@ -24,17 +24,20 @@ Maya wants a home but can't explain what she wants. She taps, sees her taste, an
 | 3 | Type `@`, pick Dream House, then: **I want to buy a home around Chicago for up to $500k, but I can't explain what I'm looking for** | "So Dream House doesn't ask her to describe it." |
 | 4 | Check that Buy, Chicago area and the budget are set. Tap **Start** | "It heard what she does know." |
 | 5 | Tap through 6 pairs as Maya | "She just reacts. These are real homes for sale, and each tap teaches it something." |
-| 6 | On **Your list**, move **Big yard** up, then tap **Must** next to **Garage** | "Six taps, and there's her taste. She never typed any of it. Anything wrong, she fixes." |
+| 6 | On **Your list**, tap **Must** next to **Garage**. Move one item up or down | "Six taps, and there's her taste. She never typed any of it. Anything wrong, she fixes." |
 | 7 | Tap **Show … homes** | "Real homes, best match first." |
-| 8 | Tap **Details** on the first home and scroll down | "It also shows what this home doesn't have, and what's not on record. We never guess." |
-| 9 | Tap **More like this** | "She likes this one, so she asks for more." |
-| 10 | Leave fullscreen and type: **Only in Oak Park** | "She changes her mind, and it keeps everything it learned." |
-| 11 | New chat, `@` Dream House: **Find a 3 bed in Chicago under $500k with a garage, near a park, with a sunny kitchen** | "If you do know what you want, just say it. It can't check for a sunny kitchen, and it tells you so." |
-| 12 | Stay on the results | "You don't have to know your dream house. You'll know it when you see it." |
+| 8 | Tap **Details** on the first home and scroll down | "It also shows weak points, and what's not on record. We never guess." |
+| 9 | In the same chat, type **Only in Oak Park**. When the new screen opens, tap **Show … homes** | "She changes her mind, and it keeps everything it learned." |
+| 10 | New chat, `@` Dream House: **Find a 3 bed in Chicago under $500k with a garage, near a park, with a sunny kitchen** | "If you do know what you want, just say it. It can't check for a sunny kitchen, and it tells you so." |
+| 11 | Stay on the results | "You don't have to know your dream house. You'll know it when you see it." |
 
-**Short on time?** Skip 9 and 11.
+ChatGPT takes about 10 to 20 seconds to answer, so cut the waiting in steps 3, 9 and 10.
 
-**Want to show the whole US?** After 11, type **Now the same in Austin, TX**. This searches live, needs the RentCast key, and uses one of the few new places left. Try the city once before you record. After that it is saved for a month.
+**Short on time?** Skip 10.
+
+**Extra:** in a home's details, **More like this** finds similar homes and **Look it up** opens a web search for the address.
+
+**Want to show the whole US?** After 10, type **Now the same in Austin, TX**. This searches live, needs the RentCast key, and uses one of the few new places left. Try the city once before you record. After that it is saved for a month.
 
 ## If something goes wrong
 

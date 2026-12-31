@@ -16,7 +16,7 @@ Fill in `.env` yourself, and never commit it:
 
 | Setting | Needed? |
 |---|---|
-| `GOOGLE_MAPS_KEY`, `GOOGLE_MAPS_SECRET` | Both or neither. Without them, homes show free aerial photos and no street view |
+| `GOOGLE_MAPS_KEY`, `GOOGLE_MAPS_SECRET` | Both or neither. Without them, homes show free USDA aerial photos and no street view |
 | `RENTCAST_API_KEY` | For live searches outside the Bay Area and Chicago area. Without it, those say the place isn't loaded |
 
 After changing `.env`, run `docker compose up -d` again.

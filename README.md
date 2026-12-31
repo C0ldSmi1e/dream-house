@@ -4,6 +4,8 @@ A ChatGPT plugin that finds real US homes, to rent or buy.
 
 > You don't have to know your dream house. You'll know it when you see it.
 
+![Picking between two real homes in ChatGPT](docs/images/pick.webp)
+
 ## Why
 
 **People don't know what they want until they see it.**
@@ -21,6 +23,8 @@ A ChatGPT plugin that finds real US homes, to rent or buy.
 3. **Get homes.** They come sorted by % match. Open one to see its weak points and what we don't know.
 4. **Change your mind.** Tap **More like this**, or tell ChatGPT "only in Chicago". Your taps are kept.
 
+![Real homes, best match first](docs/images/results.webp)
+
 Already know what you want? Type it, and skip the taps.
 
 **What makes it different**
@@ -30,7 +34,7 @@ Already know what you want? Type it, and skip the taps.
 
 ## Limits
 
-- No interior photos. We found no source we're allowed to use.
+- No interior photos. We found no source we're allowed to use, so **Look it up** opens a web search for the address.
 - The Bay Area and Chicago area are loaded ahead of time: 16,343 homes in late December 2026. Rentals there cover Alameda, Santa Clara, San Francisco and Cook counties.
 - Any other US city or ZIP is searched live, up to 500 listings, with only the facts in the listing. On the free data plan, only a few new places fit each month.
 - Garage, basement and fireplace are only known for part of the Chicago area, mostly houses. Elsewhere they show as unknown.
@@ -61,6 +65,7 @@ ChatGPT turns words into criteria. Our screen turns taps into the same criteria.
 | Garage, basement, fireplace and more | Cook County and San Francisco public records |
 | Parks, trains, cafes, groceries, yards | [Overture Maps](https://docs.overturemaps.org/guides/places) |
 | Flood zones | FEMA |
-| Pictures | Google Street View and satellite, or free USGS aerial photos |
+| Pictures of homes | Free USDA aerial photos. With a Google key, Street View and satellite |
+| Example photos of features | [Unsplash](src/ui/photos/README.md) |
 
 More: [product design](docs/PRODUCT_DESIGN.md), [system design](docs/SYSTEM_DESIGN.md), [rules for coding agents](AGENTS.md).
