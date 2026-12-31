@@ -68,8 +68,6 @@ People who know what they want can type it at any point.
 3. Her taste appears as a ranked list.
 4. She finds real homes that fit.
 
-The full script is in [DEMO.md](DEMO.md).
-
 ## 7. Untested or open
 
 | Question | What we know | Next step |
@@ -80,4 +78,4 @@ The full script is in [DEMO.md](DEMO.md).
 | Does the ranking learn fast enough? | In simulations, the favorite feature reached the top 3 in 55% of runs after 12 taps | Improve it, then try it with real people. Keep manual reordering |
 | Which places does "Anywhere" compare? | The Bay Area and Chicago area, prepared ahead of time | Add more if the call budget allows |
 
-**Next:** put it on the server ([DEPLOY.md](DEPLOY.md)), try it on a phone, and record the demo ([DEMO.md](DEMO.md)).
+**Next:** put it on the server ([DEPLOY.md](DEPLOY.md)) and try it on a phone.

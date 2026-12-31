@@ -53,7 +53,6 @@ bun test
 Without loaded homes, it uses made-up ones and says so.
 
 - **Use it in ChatGPT:** [docs/DEPLOY.md](docs/DEPLOY.md)
-- **Record the demo:** [docs/DEMO.md](docs/DEMO.md)
 
 ## How it works
 

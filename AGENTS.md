@@ -46,7 +46,6 @@ Dream House is a ChatGPT plugin that finds real US homes. People react to pictur
 - [System design](docs/SYSTEM_DESIGN.md): parts, tools, data and build order. Read before writing code.
 - [ChatGPT test](docs/CHATGPT_TEST.md): what to try in ChatGPT, and what to look for.
 - [Deploy](docs/DEPLOY.md): how to put the plugin online with real homes.
-- [Demo](docs/DEMO.md): the script for the demo video.
 - [ChatGPT plugin docs](https://developers.openai.com/plugins): [tools](https://developers.openai.com/plugins/plan/tools), [UI](https://developers.openai.com/plugins/build/chatgpt-ui), [testing](https://developers.openai.com/plugins/deploy/connect-chatgpt)
 - [RentCast docs](https://developers.rentcast.io/reference/property-listings-schema): listing fields
 - [Clickable mockup](https://claude.ai/artifact/BzyGDVLt62GXFi56dUC4st): how it should feel. Its homes are made up.
