@@ -6,6 +6,7 @@ A ChatGPT plugin that helps people find real US homes, to rent or buy, by reacti
 
 - **Stage:** design agreed for now, nothing built yet. Last updated 2026-12-31.
 - **Demo:** [clickable mockup](https://claude.ai/artifact/BzyGDVLt62GXFi56dUC4st). Its homes are made up. It shows the feel, not the data.
+- **How we build it:** [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md).
 - **How to read this:** sections 1 to 6 are decided. Section 7 is untested or open, so don't treat it as fact.
 
 ## 1. Problem
@@ -38,11 +39,12 @@ People who know what they want can type it at any point.
 
 | Need | Source | Limits |
 |---|---|---|
-| Homes for sale, for rent and off market | [RentCast](https://developers.rentcast.io/reference/property-data-schema) | No photos or descriptions |
+| Homes for sale and for rent | [RentCast](https://developers.rentcast.io/reference/property-listings-schema) | 50 free calls a month. No photos, descriptions or features such as a garage |
+| Features, such as a porch, garage or basement | Free public records | Good in the Chicago area, thin in the Bay Area |
 | Home fronts | [Google Street View](https://developers.google.com/maps/documentation/streetview/policies) | Load live, don't store. May be old or missing |
 | Lots from above | [USGS aerial photos](https://www.usgs.gov/centers/eros/science/usgs-eros-archive-aerial-photography-national-agriculture-imagery-program-naip) | Public domain, a bit blurry |
 | Feature examples, such as a garage | [Unsplash](https://help.unsplash.com/api-guidelines/unsplash-api-guidelines) | Needs credit. Never shown as a specific home |
-| Parks, shops and flood risk | OpenStreetMap and FEMA | Usage limits not checked |
+| Shops, parks and flood risk | Overture Maps and FEMA | FEMA usage limits not checked |
 
 - **Results must be real homes.** Made-up homes are only for the mockup.
 - **Unknown is not "no".** Every fact is `yes`, `no` or `unknown`. A blank HOA fee does not mean there is no HOA.
@@ -70,10 +72,10 @@ People who know what they want can type it at any point.
 
 | Question | What we know | Next step |
 |---|---|---|
-| How complete are real records? | On paper, RentCast has fields for 21 of the demo's 35 criteria and maps can give 10. No real record has been checked | Sample about 500 homes in each of three different markets |
-| Can we support front porch, deck, basement and mature trees? | No reliable field for these four | Decide after the data test |
+| How complete are real records? | Cook County lists many home features, and Bay Area records are thin. No real record has been checked | [Matching test](SYSTEM_DESIGN.md#7-first-test-do-addresses-match) in Chicago and San Francisco |
+| Can we support front porch, deck, basement and mature trees? | Cook County lists porch and basement. No field for deck or trees | Don't ask about them in areas without data |
 | Can we show interiors? | No source we can use yet | Launch without them, and say so |
 | Does the ranking learn fast enough? | In simulations, the favorite feature reached the top 3 in 55% of runs after 12 taps | Improve it, then try it with real people. Keep manual reordering |
-| Which cities does "Anywhere" compare? | Plan is a varied set, prepared ahead of time | Choose after the data test |
+| Which places does "Anywhere" compare? | The Bay Area and Chicago area, prepared ahead of time | Add more if the call budget allows |
 
-**Next:** run the data test, then build. The test needs a cloud environment with `RENTCAST_API_KEY` set, and access to `api.rentcast.io` and `imagery.nationalmap.gov`. Never commit the key.
+**Next:** run the matching test, then build. The RentCast key stays only on Daniel's server. Never commit it.
