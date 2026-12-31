@@ -16,8 +16,8 @@ const Answer = z.object({
 });
 export type Zone = z.infer<typeof Answer>["features"][number];
 
-/** Fills in locations we don't know yet. If FEMA fails, those stay unknown and the next build tries again. */
-export async function fillFlood(db: Database, points: Point[]) {
+/** Fills in locations we don't know yet. If FEMA fails, those stay unknown, and it says how many. */
+export async function fillFlood(db: Database, points: Point[]): Promise<number> {
   db.exec("CREATE TABLE IF NOT EXISTS flood (lat REAL, lon REAL, low INTEGER, PRIMARY KEY (lat, lon))");
   const known = db.prepare("SELECT 1 FROM flood WHERE lat = ? AND lon = ?");
   const save = db.prepare("INSERT OR REPLACE INTO flood (lat, lon, low) VALUES (?, ?, ?)");
@@ -47,6 +47,7 @@ export async function fillFlood(db: Database, points: Point[]) {
   };
   await Promise.all([work(), work(), work()]);
   if (failed) console.warn(`FEMA failed for ${failed} homes, so their flood risk is unknown. Last error:`, lastError);
+  return failed;
 }
 
 export function floodAt(db: Database, { lat, lon }: Point): boolean | null {

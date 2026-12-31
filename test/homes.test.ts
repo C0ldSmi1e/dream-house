@@ -4,6 +4,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spyOn, test } from "bun:test";
+import type { Feature } from "../src/core/types.ts";
 import { searchHomes } from "../src/core/search.ts";
 import { liveHomes } from "../src/homes.ts";
 import { circleAround, type FindAround } from "../src/loader/around.ts";
@@ -15,13 +16,17 @@ import { makeTestHomes } from "../src/test-homes.ts";
 spyOn(console, "error").mockImplementation(() => {});
 spyOn(console, "log").mockImplementation(() => {});
 
-const mapped: FindAround = async (_db, offers) => new Map(offers.map((offer) => [offer, {
-  nearby: [{ what: "Park", minutesWalk: 4 }], footprint: 1_000, quietStreet: true, lowFloodRisk: true,
+const facts = (offers: Offer[], lowFloodRisk: boolean | null) => new Map(offers.map((offer) => [offer, {
+  nearby: [{ what: "Park", minutesWalk: 4 }], footprint: 1_000, quietStreet: true, lowFloodRisk,
   release: "2026-12-16.0", checkedOn: "2026-12-31",
 }]));
+const mapped: FindAround = async function* (_db, offers) {
+  yield facts(offers, null);
+  yield facts(offers, true);
+};
 
 /** RentCast with 3 listings in any place, except where it fails. */
-function setup(findAround: FindAround = async () => new Map(), liveLimit?: number) {
+function setup(findAround: FindAround = async function* () {}, liveLimit?: number) {
   const dataDir = mkdtempSync(join(tmpdir(), "dream-house-"));
   const db = openStore(dataDir);
   replaceHomes(db, makeTestHomes(6));
@@ -107,23 +112,31 @@ test("map facts arrive after the listings, and survive a restart", async () => {
   }
 });
 
-test("only a search that needs map facts waits for them", async () => {
-  let finish = () => {};
-  const { homes } = setup(async (db, offers, circle) => {
-    await new Promise<void>((done) => { finish = done; });
-    return mapped(db, offers, circle);
+test("a search waits only for the facts it needs", async () => {
+  const maps = Promise.withResolvers<void>();
+  const flood = Promise.withResolvers<void>();
+  const { homes } = setup(async function* (_db, offers) {
+    await maps.promise;
+    yield facts(offers, null);
+    await flood.promise;
+    yield facts(offers, true);
   });
+  const count = (feature: Feature) => homes.all()
+    .filter((h) => h.place === "Austin, TX" && h.facts[feature].value === "yes").length;
   await homes.load(["Austin, TX"], "buy", ["garage"]);
-  const parks = () => homes.all().filter((h) => h.place === "Austin, TX" && h.facts.near_park.value === "yes").length;
-  const search = homes.load(["Austin, TX"], "buy", ["near_park"]).then(parks);
-  await Bun.sleep(5);
-  assert.equal(parks(), 0);
-  finish();
-  assert.equal(await search, 3);
+  assert.equal(count("near_park"), 0);
+
+  const parks = homes.load(["Austin, TX"], "buy", ["near_park"]).then(() => count("near_park"));
+  const dry = homes.load(["Austin, TX"], "buy", ["low_flood_risk"]).then(() => count("low_flood_risk"));
+  maps.resolve();
+  assert.equal(await parks, 3);
+  assert.equal(count("low_flood_risk"), 0, "parks don't wait for FEMA");
+  flood.resolve();
+  assert.equal(await dry, 3);
 });
 
 test("without map facts, the listings still show and later places still load", async () => {
-  const { homes } = setup(async () => { throw new Error("maps are down"); });
+  const { homes } = setup(async function* () { throw new Error("maps are down"); });
   await homes.load(["Austin, TX"], "buy");
   await homes.load(["78702"], "buy");
   await Bun.sleep(20);

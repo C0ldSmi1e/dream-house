@@ -43,9 +43,11 @@ for (const { state, county, source } of RECORDS) {
 
 const around = new Map<Offer, Around>();
 for (const { name, circle } of AREAS) {
-  const found = await findAround(book.db, offers.filter((offer) => offer.area === name), circle);
-  for (const [offer, facts] of found) around.set(offer, facts);
-  console.log(`${name}: map facts for ${found.size} homes`);
+  const here = offers.filter((offer) => offer.area === name);
+  for await (const found of findAround(book.db, here, circle)) {
+    for (const [offer, facts] of found) around.set(offer, facts);
+  }
+  console.log(`${name}: map facts for ${here.filter((offer) => around.has(offer)).length} homes`);
 }
 
 const homes = offers.map((offer) => buildHome(offer, records.get(offer) ?? null, around.get(offer) ?? null));
