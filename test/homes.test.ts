@@ -107,6 +107,21 @@ test("map facts arrive after the listings, and survive a restart", async () => {
   }
 });
 
+test("only a search that needs map facts waits for them", async () => {
+  let finish = () => {};
+  const { homes } = setup(async (db, offers, circle) => {
+    await new Promise<void>((done) => { finish = done; });
+    return mapped(db, offers, circle);
+  });
+  await homes.load(["Austin, TX"], "buy", ["garage"]);
+  const parks = () => homes.all().filter((h) => h.place === "Austin, TX" && h.facts.near_park.value === "yes").length;
+  const search = homes.load(["Austin, TX"], "buy", ["near_park"]).then(parks);
+  await Bun.sleep(5);
+  assert.equal(parks(), 0);
+  finish();
+  assert.equal(await search, 3);
+});
+
 test("without map facts, the listings still show and later places still load", async () => {
   const { homes } = setup(async () => { throw new Error("maps are down"); });
   await homes.load(["Austin, TX"], "buy");

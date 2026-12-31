@@ -100,7 +100,7 @@ export function createTools({ homes, note, pictures, screen, onCall }: Options):
     outputSchema: SearchResult.extend({ criteria: Criteria, note: z.string() }),
     annotations: READ_ONLY,
   }, answer("search_homes", async ({ criteria, offset }: { criteria: Criteria; offset: number }) => {
-    const notLoaded = await homes.load(criteria.places ?? [], criteria.deal);
+    const notLoaded = await homes.load(criteria.places ?? [], criteria.deal, [...criteria.musts ?? [], ...criteria.wants ?? []]);
     return { note, criteria, ...searchHomes(homes.all(), inAreas(criteria), offset, notLoaded) };
   }));
 

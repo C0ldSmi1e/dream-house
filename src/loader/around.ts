@@ -2,7 +2,7 @@
 import type { Database } from "bun:sqlite";
 import { milesBetween, type Circle } from "./areas.ts";
 import { fillFlood, floodAt } from "./flood.ts";
-import { latestRelease, mapFacts, type Point } from "./maps.ts";
+import { mapFacts, prepareMaps, type Point } from "./maps.ts";
 import type { Around, Offer } from "./profile.ts";
 
 export type FindAround = (db: Database, offers: Offer[], circle: Circle) => Promise<Map<Offer, Around>>;
@@ -14,8 +14,8 @@ export const findAround: FindAround = async (db, offers, circle) => {
   });
   if (!homes.length) return new Map();
   const points = homes.map(({ point }) => point);
-  const release = await latestRelease();
-  const [maps] = await Promise.all([mapFacts(circle, points, release), fillFlood(db, points)]);
+  const release = await prepareMaps(db);
+  const [maps] = await Promise.all([mapFacts(db, circle, points, release), fillFlood(db, points)]);
   const checkedOn = new Date().toISOString().slice(0, 10);
   return new Map(homes.flatMap(({ offer, point }): [Offer, Around][] => {
     const found = maps.at(point);

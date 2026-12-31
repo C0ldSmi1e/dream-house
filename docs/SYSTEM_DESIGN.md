@@ -57,7 +57,7 @@ flowchart TB
 
 **Two kinds of place**
 - **Prepared areas** (Bay Area and Chicago area): all sale listings, joined to public records and maps ahead of time.
-- **Anywhere else in the US:** one live RentCast call returns up to 500 real listings. We save them for a month. About 20 seconds later, map and flood facts are added: yard, quiet street, flood risk, and parks, trains, cafes and groceries nearby. Garage, basement and other building facts stay `unknown`. The same happens for a prepared area with no homes to rent or buy in that city, such as San Francisco rentals.
+- **Anywhere else in the US:** one live RentCast call returns up to 500 real listings. We save them for a month. Soon after, map and flood facts are added. A search that wishes for one of them waits up to 20 seconds. They are: yard, quiet street, flood risk, and parks, trains, cafes and groceries nearby. Garage, basement and other building facts stay `unknown`. The same happens for a prepared area with no homes to rent or buy in that city, such as San Francisco rentals.
 
 **Rules**
 - Listings often leave out beds, baths, size or year. We store `null`, which means unknown, never 0.

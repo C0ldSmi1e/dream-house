@@ -1,9 +1,10 @@
 /**
  * What is around each home, from Overture Maps (free, https://docs.overturemaps.org). Read straight from their
- * public files with DuckDB, which takes about 20 seconds for a city and a minute for a prepared area.
+ * public files with DuckDB, which takes seconds for a city.
  */
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { Database } from "bun:sqlite";
 import { DuckDBInstance } from "@duckdb/node-api";
 import { z } from "zod";
 import type { Circle } from "./areas.ts";
@@ -31,50 +32,111 @@ const Row = z.object({
   roadClass: z.string().nullable(), busy: z.number().nullable(), motorway: z.number().nullable(),
 });
 
-export async function latestRelease(): Promise<string> {
+const THEMES = {
+  land: "theme=base/type=land_use",
+  infrastructure: "theme=base/type=infrastructure",
+  places: "theme=places/type=place",
+  roads: "theme=transportation/type=segment",
+  buildings: "theme=buildings/type=building",
+};
+type Theme = keyof typeof THEMES;
+
+const FileRow = z.object({ file: z.string(), west: z.number(), east: z.number(), south: z.number(), north: z.number() });
+
+async function releases(): Promise<string[]> {
   const response = await fetch(`${BUCKET}/?list-type=2&prefix=release/&delimiter=/`);
   if (!response.ok) throw new Error(`Overture answered ${response.status}`);
-  const releases = [...(await response.text()).matchAll(/<Prefix>release\/([\d.-]+)\/<\/Prefix>/g)].map((m) => m[1]!);
-  const newest = releases.sort().at(-1);
-  if (!newest) throw new Error("No Overture release found");
-  return newest;
+  const found = [...(await response.text()).matchAll(/<Prefix>release\/([\d.-]+)\/<\/Prefix>/g)].map((m) => m[1]!);
+  if (!found.length) throw new Error("No Overture release found");
+  return found.sort();
 }
 
-export async function mapFacts(circle: Circle, points: Point[], release: string): Promise<MapFacts> {
+async function openMaps() {
   const db = await (await DuckDBInstance.create()).connect();
+  await db.run(`
+    SET memory_limit = '512MB'; SET temp_directory = '${join(tmpdir(), "dream-house-maps")}'; SET threads = 4;
+    INSTALL httpfs; LOAD httpfs; INSTALL spatial; LOAD spatial;
+    CREATE SECRET (TYPE s3, PROVIDER config, REGION 'us-west-2');
+  `);
+  return db;
+}
+
+/**
+ * Notes which part of the world each of the 700 map files covers, so a city only opens the few it needs.
+ * Takes about a minute, once per release. We keep a release until Overture removes it, after about two months.
+ */
+export async function prepareMaps(store: Database): Promise<string> {
+  store.exec(`CREATE TABLE IF NOT EXISTS map_files (
+    release TEXT, theme TEXT, file TEXT, west REAL, east REAL, south REAL, north REAL)`);
+  const available = await releases();
+  const saved = store.prepare("SELECT max(release) AS release FROM map_files").get() as { release: string | null };
+  if (saved.release && available.includes(saved.release)) return saved.release;
+
+  const release = available.at(-1)!;
+  console.log(`Preparing maps: ${release}`);
+  const db = await openMaps();
+  try {
+    const found: [Theme, z.infer<typeof FileRow>][] = [];
+    for (const [theme, path] of Object.entries(THEMES) as [Theme, string][]) {
+      const edge = (pick: string, value: string, column: string) =>
+        `${pick}(${value}::DOUBLE) FILTER (path_in_schema = 'bbox, ${column}')`;
+      const result = await db.runAndReadAll(`
+        SELECT file_name AS file, ${edge("min", "stats_min_value", "xmin")} AS west, ${edge("max", "stats_max_value", "xmax")} AS east,
+          ${edge("min", "stats_min_value", "ymin")} AS south, ${edge("max", "stats_max_value", "ymax")} AS north
+        FROM parquet_metadata('s3://overturemaps-us-west-2/release/${release}/${path}/*')
+        WHERE path_in_schema LIKE 'bbox, %' GROUP BY file_name`);
+      for (const row of z.array(FileRow).min(1).parse(result.getRowObjectsJson())) found.push([theme, row]);
+    }
+    const save = store.prepare("INSERT INTO map_files VALUES (?, ?, ?, ?, ?, ?, ?)");
+    store.transaction(() => {
+      store.exec("DELETE FROM map_files");
+      for (const [theme, f] of found) save.run(release, theme, f.file, f.west, f.east, f.south, f.north);
+    })();
+  } finally {
+    db.closeSync();
+  }
+  return release;
+}
+
+/** Needs `prepareMaps` first. */
+export async function mapFacts(store: Database, circle: Circle, points: Point[], release: string): Promise<MapFacts> {
   const { lat, lon, miles } = circle;
   const south = lat - miles / 69;
   const west = lon - miles / (69 * Math.cos((lat * Math.PI) / 180));
-  const box = `bbox.xmin BETWEEN ${west} AND ${2 * lon - west} AND bbox.ymin BETWEEN ${south} AND ${2 * lat - south}`;
-  const files = (path: string) => `read_parquet('s3://overturemaps-us-west-2/release/${release}/${path}/*')`;
+  const [north, east] = [2 * lat - south, 2 * lon - west];
+  const box = `bbox.xmin BETWEEN ${west} AND ${east} AND bbox.ymin BETWEEN ${south} AND ${north}`;
+  const find = store.prepare(`SELECT file FROM map_files
+    WHERE release = ? AND theme = ? AND west <= ? AND east >= ? AND south <= ? AND north >= ?`);
+  const files = (theme: Theme) => {
+    const found = find.all(release, theme, east, west, north, south) as { file: string }[];
+    if (!found.length) throw new Error(`No ${theme} map covers ${lat}, ${lon}`);
+    return `read_parquet([${found.map(({ file }) => `'${file}'`)}])`;
+  };
   // Degrees become metres, close enough across one area to compare distances.
   const metres = (geometry: string) =>
     `ST_Affine(${geometry}, ${111_320 * Math.cos((lat * Math.PI) / 180)}, 0, 0, 111000, 0, 0)`;
 
   const unique = [...new Map(points.map((p) => [`${p.lat},${p.lon}`, p])).values()];
-  await db.run(`
-    SET memory_limit = '512MB'; SET temp_directory = '${join(tmpdir(), "dream-house-maps")}'; SET threads = 2;
-    INSTALL httpfs; LOAD httpfs; INSTALL spatial; LOAD spatial;
-    CREATE SECRET (TYPE s3, PROVIDER config, REGION 'us-west-2');
+  const load = `
     CREATE TABLE homes AS SELECT lat, lon, ${metres("ST_Point(lon, lat)")} AS g
       FROM (VALUES ${unique.map((p) => `(${p.lat}::DOUBLE, ${p.lon}::DOUBLE)`)}) AS t(lat, lon);
     CREATE TABLE things AS
-      SELECT 'Park' AS kind, ${metres("geometry")} AS g FROM ${files("theme=base/type=land_use")}
+      SELECT 'Park' AS kind, ${metres("geometry")} AS g FROM ${files("land")}
         WHERE ${box} AND class = 'park'
-      UNION ALL SELECT 'Train', ${metres("geometry")} FROM ${files("theme=base/type=infrastructure")}
+      UNION ALL SELECT 'Train', ${metres("geometry")} FROM ${files("infrastructure")}
         WHERE ${box} AND class IN ('railway_station', 'subway_station', 'railway_halt')
       UNION ALL SELECT if(basic_category IN ('cafe', 'coffee_shop'), 'Cafe', 'Grocery'), ${metres("geometry")}
-        FROM ${files("theme=places/type=place")}
+        FROM ${files("places")}
         WHERE ${box} AND confidence >= 0.7 AND coalesce(operating_status, 'open') = 'open'
           AND (basic_category IN ('cafe', 'coffee_shop') OR taxonomy.primary LIKE '%grocery_store'
             OR taxonomy.primary = 'supermarket');
-    CREATE TABLE roads AS SELECT class, ${metres("geometry")} AS g FROM ${files("theme=transportation/type=segment")}
+    CREATE TABLE roads AS SELECT class, ${metres("geometry")} AS g FROM ${files("roads")}
       WHERE ${box} AND subtype = 'road' AND class IN ${BUSY_ROADS.replace(")", ", 'tertiary', 'residential', 'living_street', 'unclassified')")};
-    CREATE TABLE buildings AS SELECT ${metres("geometry")} AS g FROM ${files("theme=buildings/type=building")} WHERE ${box};
-  `);
+    CREATE TABLE buildings AS SELECT ${metres("geometry")} AS g FROM ${files("buildings")} WHERE ${box};
+  `;
 
   const reach = MAX_MINUTES * METRES_PER_MINUTE;
-  const result = await db.runAndReadAll(`
+  const measure = `
     WITH near AS (
       SELECT h.lat, h.lon, kind, min(ST_Distance(h.g, t.g)) AS d
       FROM homes h JOIN things t ON ST_DWithin(h.g, t.g, ${reach}) GROUP BY ALL
@@ -93,9 +155,16 @@ export async function mapFacts(circle: Circle, points: Point[], release: string)
     )
     SELECT lat, lon, Park, Train, Cafe, Grocery, footprint, roadClass, busy, motorway
     FROM homes LEFT JOIN around USING (lat, lon) LEFT JOIN built USING (lat, lon) LEFT JOIN streets USING (lat, lon)
-  `);
-  db.closeSync();
+  `;
 
+  const db = await openMaps();
+  let result;
+  try {
+    await db.run(load);
+    result = await db.runAndReadAll(measure);
+  } finally {
+    db.closeSync();
+  }
   const rows = new Map(z.array(Row).parse(result.getRowObjectsJson()).map((row) => [`${row.lat},${row.lon}`, row]));
   return {
     release,
