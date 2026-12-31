@@ -18,7 +18,7 @@ flowchart LR
   Server <--> DB[(SQLite)]
   Loader --> DB
   RentCast --> Loader
-  County[County records] --> Loader
+  County[City records] --> Loader
   Maps[Overture, FEMA] --> Loader
 ```
 
@@ -37,22 +37,28 @@ flowchart LR
 | Need | Source | Cost |
 |---|---|---|
 | Current listings: price, beds, baths, size, year | [RentCast](https://developers.rentcast.io/reference/property-listings-schema) | 50 calls a month free |
-| Pittsburgh area: basement, basement garage, fireplace, style, cooling | [Allegheny County](https://data.wprdc.org/dataset/property-assessments/resource/65855e14-549e-4992-b5be-d629afc676fa/view/0fa81e85-fee0-43d1-ad71-a92aa420cbcf) | Free |
-| Chicago area: porch, garage, basement, fireplace, central air | [Cook County](https://catalog.data.gov/dataset/assessor-single-and-multi-family-improvement-characteristics) ([field list](https://ryanzomorrodi.github.io/PA470/posts/cook_part_1/index.html)) | Free |
+| New York City buildings: year built, floors, elevator or walk-up, historic district. Basement mainly for 1 to 3 family homes | [PLUTO](https://s-media.nyc.gov/agencies/dcp/assets/files/pdf/data-tools/bytes/PLUTODD.pdf) | Free |
+| San Francisco: some property characteristics. Exact fields not checked | [City tax rolls](https://catalog.data.gov/dataset/assessor-historical-secured-property-tax-rolls) | Free |
+| Yard size, estimated as lot minus building | Listing lot size and [Overture building outlines](https://docs.overturemaps.org/guides/buildings) | Free |
 | Nearby shops, cafes and parks | [Overture Maps](https://docs.overturemaps.org/guides/places) | Free |
 | Flood zones | FEMA | Free. Usage limits not checked |
 | Home fronts | [Google Street View](https://developers.google.com/maps/billing-and-pricing/pricing), loaded live and never stored | 10,000 a month free |
 | Lots from above | USGS aerial photos | Free |
 
 **Two kinds of place**
-- **Prepared areas** (Pittsburgh and Chicago areas): all sale listings, joined to county records and maps ahead of time.
+- **Prepared areas** (Bay Area, Manhattan and Brooklyn): all sale listings, joined to city records and maps ahead of time.
 - **Anywhere else in the US:** one live RentCast call returns up to 500 real listings. We save them. These homes have basic facts only, and the rest is `unknown`.
 
 **Rules**
 - Every fact stores its value (`yes`, `no`, `unknown`), source and date.
-- Price and status come from the listing. Features come from the county.
-- If an address could match two county records, we match neither. We never guess.
+- Price and status come from the listing. Building facts come from city records.
+- If an address could match two city records, we match neither. We never guess.
 - We don't store owner names.
+
+**What we give up by using these areas**
+- We found no free record of garage, pool, fireplace, porch or deck for most homes. They stay `unknown`, so we don't ask about them there.
+- Free San Francisco records cover only about [645](https://fred.stlouisfed.org/data/ACTLISCOU6075) of the Bay Area's 6,919 listings. [Alameda County](https://acgovd.alamedacountyca.gov/assessor/resources/records.htm) sells its records, and we found no free file for the other counties.
+- Picking leans on what we do know: price, size, home type, age, yard, building type, and what is nearby.
 
 ## 3. RentCast budget
 
@@ -60,12 +66,15 @@ One account, 50 calls a month. [The terms](https://www.rentcast.io/terms-api) (s
 
 | Use | Calls a month |
 |---|---|
-| Sale listings, both areas | about 25 |
-| Rentals, partial | 8 |
-| Live searches elsewhere | 12 |
+| Bay Area sale listings | about 14 |
+| Manhattan and Brooklyn sale listings | about 18 |
+| Rentals, partial | 5 |
+| Live searches elsewhere | 8 |
 | Never used, safety margin | 5 |
 
-The 25 comes from Realtor.com counts for [Allegheny](https://fred.stlouisfed.org/data/ACTLISCOU42003) (3,783) and [Cook](https://fred.stlouisfed.org/data/ACTLISCOU17031) (8,403), at 500 per call. RentCast can't search by county, so the real number may be higher. The first test tells us the city totals. If they are too high, we load fewer neighborhoods, not more calls.
+Counts come from Realtor.com, at 500 per call: Bay Area 6,919 ([San Francisco-Oakland](https://fred.stlouisfed.org/series/ACTLISCOU41860) plus [San Jose](https://fred.stlouisfed.org/series/ACTLISCOU41940)), and Manhattan 5,868 plus Brooklyn 2,977. RentCast can't search by county, so the real number may be higher. The first test tells us the city totals. If they are too high, we load fewer neighborhoods, not more calls.
+
+**Not prepared:** Queens, the Bronx and Staten Island. All five boroughs need about 31 calls, which doesn't fit next to the Bay Area. They still work through live search.
 
 **No surprise bills**
 - RentCast has [no hard cap](https://developers.rentcast.io/reference/billing-and-pricing) and charges [$0.20 per extra call](https://www.rentcast.io/api), so we enforce our own.
@@ -78,6 +87,8 @@ The 25 comes from Realtor.com counts for [Allegheny](https://fred.stlouisfed.org
 **Trade-off:** listings refresh monthly, so some will be gone. Every result shows its "as of" date. Refresh right before the demo.
 
 ## 4. ChatGPT tools
+
+> Still being discussed. Tool names and count may change.
 
 | Tool | Who calls it | Does |
 |---|---|---|
@@ -116,8 +127,8 @@ The 25 comes from Realtor.com counts for [Allegheny](https://fred.stlouisfed.org
 
 This decides whether the free plan works. It uses **2 RentCast calls**.
 
-1. Fetch 500 sale listings in Pittsburgh and 500 in Chicago, asking for the total count too.
-2. Download both county files, which uses no RentCast calls.
+1. Fetch 500 sale listings in San Francisco and 500 in Brooklyn, asking for the total count too.
+2. Download both city files, which uses no RentCast calls.
 3. Clean addresses the same way on both sides (`Street` to `ST`, `North` to `N`, unit split out), then match on house number, street and ZIP.
 4. Report the match rate by home type, how often each feature is filled in, and the total listings per city.
 5. Check 25 matches per city by hand.
@@ -126,9 +137,9 @@ This decides whether the free plan works. It uses **2 RentCast calls**.
 |---|---|
 | 85% or more, no wrong matches in the 50 | Go ahead |
 | 60% to 85% | Add matching by map location, using the saved responses |
-| Below 60% | Try another county |
+| Below 60% | Launch on listing and map facts only |
 
-Condos are reported separately, because units are harder to match and Cook County keeps them in [another dataset](https://catalog.data.gov/dataset/assessor-residential-condominium-unit-characteristics). The cutoffs are our judgment, not a standard.
+Condos and co-ops are reported separately. PLUTO has one record per condo building, so it can describe the building but not the unit. The cutoffs are our judgment, not a standard.
 
 **How it runs with the key only on the server**
 1. Daniel puts `RENTCAST_API_KEY` in `.env` on the server.
@@ -142,11 +153,11 @@ If we load soon after, these 2 calls count as the first pages of the full load.
 
 | Question | How we find out |
 |---|---|
-| Do listings match county records? | Section 7 |
-| Are county features filled in and current? | Section 7 |
+| Do listings match city records? | Section 7 |
+| Are city records filled in and current? | Section 7 |
 | Does the open screen update when someone types in chat? | Small test plugin with fake homes, before the real screen |
 | Are taps fast enough? | Measure in ChatGPT. If slow, load the next pairs early |
-| May we show Cook County data publicly? | Read its terms before launch. The catalog page states no license |
+| May we show PLUTO data publicly? | Read its full terms before launch |
 
 ## 9. Build order
 

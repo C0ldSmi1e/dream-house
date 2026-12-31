@@ -40,7 +40,7 @@ People who know what they want can type it at any point.
 | Need | Source | Limits |
 |---|---|---|
 | Homes for sale and for rent | [RentCast](https://developers.rentcast.io/reference/property-listings-schema) | 50 free calls a month. No photos, descriptions or features such as a garage |
-| Features, such as a garage or basement | Free county records | Only in areas we prepare |
+| Building facts, such as age, floors or elevator | Free city records | New York City and San Francisco only. Little on garage, pool or fireplace |
 | Home fronts | [Google Street View](https://developers.google.com/maps/documentation/streetview/policies) | Load live, don't store. May be old or missing |
 | Lots from above | [USGS aerial photos](https://www.usgs.gov/centers/eros/science/usgs-eros-archive-aerial-photography-national-agriculture-imagery-program-naip) | Public domain, a bit blurry |
 | Feature examples, such as a garage | [Unsplash](https://help.unsplash.com/api-guidelines/unsplash-api-guidelines) | Needs credit. Never shown as a specific home |
@@ -72,8 +72,8 @@ People who know what they want can type it at any point.
 
 | Question | What we know | Next step |
 |---|---|---|
-| How complete are real records? | Free county records list many of the features we need. No real record has been checked | [Matching test](SYSTEM_DESIGN.md#7-first-test-do-addresses-match) in Pittsburgh and Chicago |
-| Can we support front porch, deck, basement and mature trees? | Cook County lists porch and basement, and Allegheny lists basement. No field yet for deck or trees | Decide after the data test |
+| How complete are real records? | Free records in our two areas cover buildings, not most home features. No real record has been checked | [Matching test](SYSTEM_DESIGN.md#7-first-test-do-addresses-match) in San Francisco and Brooklyn |
+| Can we support front porch, deck, basement and mature trees? | New York City lists basements, mainly for 1 to 3 family homes. No field for the others | Don't ask about them in areas without data |
 | Can we show interiors? | No source we can use yet | Launch without them, and say so |
 | Does the ranking learn fast enough? | In simulations, the favorite feature reached the top 3 in 55% of runs after 12 taps | Improve it, then try it with real people. Keep manual reordering |
 | Which cities does "Anywhere" compare? | Plan is a varied set, prepared ahead of time | Choose after the data test |
