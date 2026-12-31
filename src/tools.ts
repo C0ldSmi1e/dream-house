@@ -13,7 +13,7 @@ export type ToolCall = { tool: string; ms: number; input: unknown; error?: strin
 
 type Options = {
   homes: Homes;
-  /** Said with every answer that holds homes, such as "These homes are made up". */
+  /** Where the homes come from, such as "These homes are made up". Shown on screen, and said by ChatGPT. */
   note: string;
   pictures: (homes: Home[]) => Promise<PicturesResult>;
   /** The built screen, as one HTML string */
@@ -22,12 +22,12 @@ type Options = {
 };
 
 const INSTRUCTIONS = `Dream House helps people find a US home to buy or rent.
-- Unsure what they want? Call start_picking, don't ask many questions.
-- They know? Call search_homes, then show_homes once with the best IDs.
+- Unsure? Call start_picking, don't ask many questions.
+- Sure? search_homes, then show_homes at once with the best IDs.
 - Send all criteria every time, starting from the newest, including the screen's.
 - They change something while picking? Call start_picking with the change and their picks.
-- Only mention homes the tools return.
-- Wishes that fit no feature go in cannotCheck; say so.
+- Only mention homes the tools return, and their note.
+- Wishes that fit no feature go in cannotCheck; say so. No web search.
 - Never ask about kids or family.`;
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
@@ -82,7 +82,7 @@ export function createTools({ homes, note, pictures, screen, onCall }: Options):
     "start_picking",
     ({ criteria, picks }: { criteria: PartialCriteria; picks: Pick[] }): ScreenData => {
       learnTaste(homes.all(), picks); // Refuses homes that don't exist
-      return { view: "picking", criteria, picks };
+      return { view: "picking", note, criteria, picks };
     },
     () => "The picking screen is open. Let the person tap. Their criteria will follow from the screen.",
   ));
@@ -90,7 +90,8 @@ export function createTools({ homes, note, pictures, screen, onCall }: Options):
   server.registerTool("search_homes", {
     title: "Search homes",
     description: "Finds homes to buy or rent, best match first, and totals per place. "
-      + "Use for every new search, change or comparison of places. Shows nothing on screen.",
+      + "Use for every new search, change or comparison of places. Shows nothing on screen, so call show_homes right after. "
+      + "Don't search the web for wishes we can't check, unless they ask.",
     inputSchema: z.object({
       criteria: Criteria,
       offset: z.number().int().min(0).default(0).describe("Skip this many homes to see more"),

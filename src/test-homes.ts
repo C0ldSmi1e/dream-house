@@ -2,7 +2,7 @@ import { FEATURES, type Fact, type Feature, type Home, HOME_TYPES } from "./core
 
 // Made-up homes for trying the tools inside ChatGPT. The real product searches real homes.
 
-export const TEST_NOTE = "These homes are made up, for testing. Say so when you talk about them.";
+export const TEST_NOTE = "These homes are made up, for testing.";
 
 const AS_OF = "2026-12-31";
 const STREETS = ["Sample St", "Example Ave", "Placeholder Ln", "Mockup Rd", "Test Ct"];

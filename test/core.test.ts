@@ -86,6 +86,23 @@ test("offset pages through without repeats", () => {
   assert.equal(new Set([...page(0), ...page(8)]).size, 12);
 });
 
+test("compares the towns with the best matches, not only the biggest", () => {
+  const big = Array.from({ length: 12 }, (_, i) => [0, 1].map(() => home({}, { place: `Big ${i}, IL` }))).flat();
+  const gem = home({ garage: "yes" }, { place: "Gem, IL" });
+  const { byPlace } = searchHomes([...big, gem], { deal: "buy", places: ["Test area"], wants: ["garage"] }, 0);
+  assert.equal(byPlace[0]!.place, "Gem, IL");
+  assert.equal(byPlace.length, 10);
+});
+
+test("pairs show homes near the budget when there are enough", () => {
+  const sides: Facts[] = [{ garage: "yes" }, { basement: "yes" }];
+  const cheap = sides.map((f) => home(f, { price: 100_000 }));
+  const near = Array.from({ length: 100 }, (_, i) => home(sides[i % 2], { price: 400_000 + i }));
+  const pick = (homes: Home[]) => choosePair(homes, { deal: "buy", priceMax: 500_000 }, [], learnTaste(homes, []));
+  assert.ok(near.some((h) => h.id === pick([cheap[0]!, ...near, cheap[1]!])!.a));
+  assert.equal(pick(cheap)!.a, cheap[0]!.id);
+});
+
 test("taps teach wants, and what the person set stays first", () => {
   const a = home({ enclosed_porch: "yes" });
   const b = home({ garage: "yes" });
@@ -93,6 +110,16 @@ test("taps teach wants, and what the person set stays first", () => {
   const wants = (typed: Feature[]) => rankWants(learnTaste([a, b], picks), { wants: typed });
   assert.deepEqual(wants([]), ["enclosed_porch"]);
   assert.deepEqual(wants(["garage"]), ["garage", "enclosed_porch"]);
+});
+
+test("never learns both older and newer", () => {
+  const old = home({ older_home: "yes" });
+  const fresh = home({ newer_home: "yes" });
+  const both: Pick = { kind: "homes", a: old.id, b: fresh.id, answer: "both" };
+  const wants = (picks: Pick[], set: Feature[] = []) => rankWants(learnTaste([old, fresh], picks), { wants: set });
+  assert.deepEqual(wants([both]), []);
+  assert.ok(!wants([both, { ...both, answer: "b" }]).includes("older_home"));
+  assert.deepEqual(wants([both], ["older_home"]), ["older_home"]);
 });
 
 test("pairs never repeat, skip Musts and features no home has, and end", () => {

@@ -113,12 +113,13 @@ export function searchHomes(all: Home[], c: Criteria, offset = 0, notLoaded: Not
 function byPlace(all: Home[], fits: Home[], c: Criteria, notLoaded: NotLoaded): PlaceResult[] {
   const asked = c.places?.length ? c.places : [...new Set(all.map((h) => h.area))];
   const rows = new Map<string, PlaceResult>();
-  // An area can have a hundred cities. Only the ones with the most homes that fit are compared.
-  const cities = (here: Home[]) => {
-    const fitting = Map.groupBy(fits, (h) => h.place);
-    const count = (place: string) => fitting.get(place)?.length ?? 0;
-    return [...new Set(here.map((h) => h.place))].sort((a, b) => count(b) - count(a)).slice(0, MAX_CITIES);
-  };
+  const best = new Map([...Map.groupBy(fits, (h) => h.place)].map(([place, homes]) =>
+    [place, { match: Math.max(...homes.map((h) => matchPercent(h, c.wants) ?? 0)), total: homes.length }]));
+  // An area can have a hundred cities. Only those with the best matches are compared, then those with the most homes.
+  const cities = (here: Home[]) => [...new Set(here.map((h) => h.place))]
+    .map((place) => ({ place, match: 0, total: 0, ...best.get(place) }))
+    .sort((a, b) => b.match - a.match || b.total - a.total)
+    .slice(0, MAX_CITIES).map(({ place }) => place);
   for (const name of asked) {
     const here = all.filter((h) => isIn(h, name));
     if (!here.length) {

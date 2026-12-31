@@ -10,6 +10,13 @@ export function money(n: number): string {
   return `$${n.toLocaleString("en-US")}`;
 }
 
+/** Dec 30, with the year only when it isn't this one */
+export function day(date: string): string {
+  const d = new Date(`${date.slice(0, 10)}T00:00`);
+  const year = d.getFullYear() === new Date().getFullYear() ? undefined : "numeric";
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year });
+}
+
 export function bedRange({ bedsMin: min, bedsMax: max }: PartialCriteria): string | undefined {
   if (max === undefined) return min ? `${min}+ beds` : undefined;
   if (min === max) return count(max, "bed");
