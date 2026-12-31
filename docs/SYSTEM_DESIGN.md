@@ -207,7 +207,7 @@ Someone who knows what they want skips the picking.
 1. **Filter** by place, buy or rent, budget, beds, baths and Musts. Homes where a Must, or the beds or baths asked for, is `unknown` stay, but rank last and say so.
 2. **Score** each want: yes = 1, unknown = 0.5, no = 0. Wants higher in the list weigh more. The % match is the weighted average, so missing data can't look like a perfect match. Equal homes come newest listed first. With no wants, there is no percentage.
 3. **Learn:** replay all taps from the start. Picking home A raises the features only A has and lowers those only B has. "Both" raises both, and "Neither" lowers both. Undo removes the last tap.
-4. **Ask next:** choose the pair that tests the features we are least sure about.
+4. **Ask next:** choose the pair that tests the features we are least sure about, with homes near the budget.
 5. **What the user set wins.** While picking, `criteria.wants` holds only what the user typed or placed by hand. `next_pair` keeps those first, in that order, and adds learned wants after them.
 6. **No exact match:** find the home that misses the fewest filters by the least, loosen only those, and show the closest homes first.
 

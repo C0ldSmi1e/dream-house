@@ -94,6 +94,15 @@ test("compares the towns with the best matches, not only the biggest", () => {
   assert.equal(byPlace.length, 10);
 });
 
+test("pairs show homes near the budget when there are enough", () => {
+  const sides: Facts[] = [{ garage: "yes" }, { basement: "yes" }];
+  const cheap = sides.map((f) => home(f, { price: 100_000 }));
+  const near = Array.from({ length: 100 }, (_, i) => home(sides[i % 2], { price: 400_000 + i }));
+  const pick = (homes: Home[]) => choosePair(homes, { deal: "buy", priceMax: 500_000 }, [], learnTaste(homes, []));
+  assert.ok(near.some((h) => h.id === pick([cheap[0]!, ...near, cheap[1]!])!.a));
+  assert.equal(pick(cheap)!.a, cheap[0]!.id);
+});
+
 test("taps teach wants, and what the person set stays first", () => {
   const a = home({ enclosed_porch: "yes" });
   const b = home({ garage: "yes" });

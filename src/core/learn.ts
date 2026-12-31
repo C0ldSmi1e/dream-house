@@ -4,6 +4,8 @@ import { FEATURES, type Feature, type Home, type Pair, type PartialCriteria, typ
 export const MAX_PICKS = 40;
 const MAX_WANTS = 10;
 const HOMES_COMPARED = 60;
+/** More than one person can see in all their pairs */
+const ENOUGH_HOMES = 2 * MAX_PICKS + 20;
 
 type Taste = Record<Feature, { weight: number; asked: number }>;
 
@@ -77,10 +79,16 @@ export function choosePair(homes: Home[], c: PartialCriteria, picks: Pick[], tas
     !c.musts?.includes(f) && pool.some((h) => yes(h, f)) && pool.some((h) => no(h, f)));
   const doubt = (f: Feature) => (askable.includes(f) ? 1 / (1 + taste[f].asked) : 0);
 
-  const homePair = () => chooseHomes(pool, picks, doubt);
+  const homePair = () => chooseHomes(nearBudget(pool, c), picks, doubt);
   const featurePair = () => chooseFeatures(askable, picks, taste, doubt);
   // Two pairs of homes, then one of features.
   return picks.length % 3 === 2 ? featurePair() ?? homePair() : homePair() ?? featurePair();
+}
+
+/** Someone with $500k learns little from $125k homes, so those only show when there is not much else. */
+function nearBudget(pool: Home[], { priceMax }: PartialCriteria): Home[] {
+  const near = priceMax ? pool.filter((h) => h.price >= priceMax / 2) : [];
+  return near.length >= ENOUGH_HOMES ? near : pool;
 }
 
 function chooseHomes(pool: Home[], picks: Pick[], doubt: (f: Feature) => number): Pair | null {
