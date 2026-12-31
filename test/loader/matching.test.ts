@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spyOn, test } from "bun:test";
 import { addressKeys } from "../../src/loader/address.ts";
-import { indexAddresses, pickRecord, recordsAt } from "../../src/loader/match.ts";
+import { indexAddresses, pickRecord, rebuiltSince, recordsAt } from "../../src/loader/match.ts";
 import { cookCounty, sfAddress } from "../../src/loader/records.ts";
 import { saleListings } from "../../src/loader/rentcast.ts";
 import { writeReport } from "../../src/loader/report.ts";
@@ -20,6 +20,8 @@ test("the same address written two ways gives the same key", () => {
   same("12 3rd Ave", "12 03RD AVE");
   same("12 O'Hara Blvd.", "12 OHARA BOULEVARD");
   same("12 S Avenue O", "12 S AVE O");
+  same("12 N Oak St", "12 N OAK ST HSE");
+  same("12 Broadway St Apt 3", "12 BROADWAY 3");
 });
 
 test("different homes give different keys", () => {
@@ -46,15 +48,23 @@ test("a match needs exactly one possible home", () => {
     { id: "side lot", keys: addressKeys("12 OAK ST"), zip: "60601" },
     { id: "no zip", keys: addressKeys("14-16 OAK ST") },
   ]);
-  const match = (address: string, zip: string, homes: string[]) =>
-    pickRecord(recordsAt(addressKeys(address), index), zip, (id) => homes.includes(id));
+  const match = (address: string, zip: string, homes: string[], rebuilt = false) =>
+    pickRecord(recordsAt(addressKeys(address), index), zip, (id) => homes.includes(id), () => rebuilt);
 
   assert.deepEqual(match("12 Oak St", "60601", ["house"]), { status: "matched", id: "house" });
   assert.deepEqual(match("12 Oak St", "60601", ["house", "side lot"]), { status: "several records" });
   assert.deepEqual(match("12 Oak St", "60601", []), { status: "no home facts" });
   assert.deepEqual(match("12 Oak St", "60699", ["house"]), { status: "wrong ZIP" });
   assert.deepEqual(match("13 Oak St", "60601", ["house"]), { status: "no address" });
+  assert.deepEqual(match("12 Oak St", "60601", ["house"], true), { status: "rebuilt since" });
   assert.deepEqual(match("14-16 Oak St", "60601", ["no zip"]), { status: "matched", id: "no zip" });
+});
+
+test("a record much older than the listing describes a building that is gone", () => {
+  assert.equal(rebuiltSince(2026, 1888), true);
+  assert.equal(rebuiltSince(1919, 1918), false);
+  assert.equal(rebuiltSince(1888, 2026), false);
+  assert.equal(rebuiltSince(undefined, 1888), false);
 });
 
 test("Cook County facts use the newest year and combine buildings", async () => {

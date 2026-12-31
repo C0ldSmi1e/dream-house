@@ -23,7 +23,7 @@ function citySection({ city, fetchedAt, total, results }: CityResult): string {
   return [
     `## ${city}`,
     `- **Houses and townhouses matched: ${share(results.filter(isHouse), (r) => r.facts !== null)}**`,
-    `- ${results.length} listings fetched ${fetchedAt.slice(0, 10)}, out of ${total ?? "an unknown number"} for sale`,
+    `- ${results.length} homes in the first page of listings, fetched ${fetchedAt.slice(0, 10)}. Empty land is left out. RentCast counts ${total ?? "an unknown number"} listings in total`,
     `- Results: ${statuses.map(([status, count]) => `${status} ${count}`).join(", ")}`,
     "",
     table(

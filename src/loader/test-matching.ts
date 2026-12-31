@@ -5,7 +5,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { addressKeys } from "./address.ts";
-import { indexAddresses, pickRecord, recordsAt, type AddressRecord } from "./match.ts";
+import { indexAddresses, pickRecord, rebuiltSince, recordsAt, type AddressRecord } from "./match.ts";
 import { cookCounty, sanFrancisco, type RecordSource } from "./records.ts";
 import { saleListings } from "./rentcast.ts";
 import { writeReport, type CityResult } from "./report.ts";
@@ -45,7 +45,8 @@ for (const { city, state, source, index } of cities) {
     key: process.env.RENTCAST_API_KEY,
     limit: CALL_LIMIT,
   });
-  const found = page.listings.map((listing) => ({
+  const homes = page.listings.filter((listing) => listing.propertyType !== "Land");
+  const found = homes.map((listing) => ({
     listing,
     records: recordsAt(addressKeys([listing.addressLine1, listing.addressLine2].join(" ")), index),
   }));
@@ -55,7 +56,12 @@ for (const { city, state, source, index } of cities) {
     fetchedAt: page.fetchedAt,
     total: page.total,
     results: found.map(({ listing, records }) => {
-      const match = pickRecord(records, listing.zipCode, (id) => facts.has(id));
+      const match = pickRecord(
+        records,
+        listing.zipCode,
+        (id) => facts.has(id),
+        (id) => rebuiltSince(listing.yearBuilt, facts.get(id)!.yearBuilt),
+      );
       return { listing, match, facts: match.status === "matched" ? facts.get(match.id)! : null };
     }),
   });

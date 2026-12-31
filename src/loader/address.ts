@@ -10,7 +10,8 @@ const SHORT: Record<string, string> = {
   DRIVE: "DR", COURT: "CT", PLACE: "PL", LANE: "LN", TERRACE: "TER", PARKWAY: "PKWY",
   HIGHWAY: "HWY", CIRCLE: "CIR", SQUARE: "SQ", PLAZA: "PLZ", ALLEY: "ALY", MOUNT: "MT",
 };
-const UNIT_WORDS = new Set(["APT", "APARTMENT", "UNIT", "STE", "SUITE", "NO"]);
+/** Words that say nothing by themselves. Cook County ends some house addresses with "HSE". */
+const FILLER = new Set(["APT", "APARTMENT", "UNIT", "STE", "SUITE", "NO", "HSE"]);
 
 /** Spaces are dropped so "LA SALLE" equals "LASALLE". Zeros are padding: "03RD", unit "0204". */
 function squash(text: string): string {
@@ -18,10 +19,11 @@ function squash(text: string): string {
     .toUpperCase()
     .replace(/['.]/g, "")
     .split(/[^A-Z0-9]+/)
-    .filter((word) => !UNIT_WORDS.has(word))
+    .filter((word) => !FILLER.has(word))
     .map((word) => word.replace(/^0+/, ""))
     .map((word) => SHORT[word] ?? word)
-    .join("");
+    .join("")
+    .replace("BROADWAYST", "BROADWAY"); // sources disagree on whether it ends in "St"
 }
 
 /** A range such as "327-329 Oak St" gives one key per end. No house number gives no keys. */
