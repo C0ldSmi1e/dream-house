@@ -2,8 +2,11 @@ import { registerAppResource, registerAppTool, RESOURCE_MIME_TYPE } from "@model
 import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { choosePair, learnTaste, MAX_PICKS, rankWants } from "./core/learn.ts";
-import { searchHomes, summarize } from "./core/search.ts";
-import { Criteria, Feature, type Home, HomeSummary, Pair, PartialCriteria, Pick, SearchResult } from "./core/types.ts";
+import { findChoices, findHomes, searchHomes, summarize } from "./core/search.ts";
+import {
+  Criteria, type Home, NextPair, PartialCriteria, Pick, PicturesResult, type ScreenData, SearchResult,
+} from "./core/types.ts";
+import { PICTURE_HOSTS } from "./pictures.ts";
 
 export type ToolCall = { tool: string; ms: number; input: unknown; error?: string };
 
@@ -11,6 +14,7 @@ type Options = {
   homes: Home[];
   /** Said with every answer that holds homes, such as "These homes are made up". */
   note: string;
+  pictures: (homes: Home[]) => Promise<PicturesResult>;
   /** The built screen, as one HTML string */
   screen: string;
   onCall?: (call: ToolCall) => void;
@@ -27,19 +31,7 @@ const INSTRUCTIONS = `Dream House helps people find a US home to buy or rent.
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 
-/** What the screen gets from the two tools that open it. */
-export type ScreenData =
-  | { view: "picking"; criteria: PartialCriteria; picks: Pick[] }
-  | { view: "homes"; criteria: PartialCriteria; homes: HomeSummary[]; note: string };
-
-export type NextPair = z.infer<typeof NextPair>;
-const NextPair = z.object({
-  pair: Pair.nullable(),
-  homes: z.array(HomeSummary).describe("The two homes, when the pair is homes"),
-  wants: z.array(Feature),
-});
-
-export function createTools({ homes, note, screen, onCall }: Options): McpServer {
+export function createTools({ homes, note, pictures, screen, onCall }: Options): McpServer {
   const server = new McpServer({ name: "dream-house", version: "0.1.0" }, { instructions: INSTRUCTIONS });
   const byId = new Map(homes.map((h) => [h.id, h]));
 
@@ -55,13 +47,13 @@ export function createTools({ homes, note, screen, onCall }: Options): McpServer
 
   /** Runs one tool, reports the call, and gives the answer as both data and text. */
   function answer<Input, Output extends Record<string, unknown>>(
-    tool: string, run: (input: Input) => Output, text: (output: Output) => string = JSON.stringify,
+    tool: string, run: (input: Input) => Output | Promise<Output>, text: (output: Output) => string = JSON.stringify,
   ) {
-    return (input: Input) => {
+    return async (input: Input) => {
       const start = performance.now();
       const ms = () => Math.round(performance.now() - start);
       try {
-        const output = run(input);
+        const output = await run(input);
         onCall?.({ tool, ms: ms(), input });
         return { structuredContent: output, content: [{ type: "text" as const, text: text(output) }] };
       } catch (error) {
@@ -133,7 +125,7 @@ export function createTools({ homes, note, screen, onCall }: Options): McpServer
 
   registerAppTool(server, "next_pair", {
     title: "Next pair",
-    description: "For the picking screen only. Learns from all taps so far and returns the next pair.",
+    description: "For the screen only. Learns from all taps so far and returns the next pair.",
     inputSchema: z.object({ criteria: PartialCriteria, picks: z.array(Pick).max(MAX_PICKS) }),
     outputSchema: NextPair,
     annotations: READ_ONLY,
@@ -141,12 +133,25 @@ export function createTools({ homes, note, screen, onCall }: Options): McpServer
   }, answer("next_pair", ({ criteria, picks }: { criteria: PartialCriteria; picks: Pick[] }): NextPair => {
     const taste = learnTaste(homes, picks);
     const pair = choosePair(homes, criteria, picks, taste);
+    const fits = findHomes(homes, criteria);
     return {
       pair,
       homes: pair?.kind === "homes" ? getHomes([pair.a, pair.b]).map((h) => summarize(h, criteria)) : [],
       wants: rankWants(taste, criteria),
+      total: fits.relaxed.length ? 0 : fits.homes.length,
+      choices: findChoices(homes, criteria),
     };
   }));
+
+  registerAppTool(server, "get_pictures", {
+    title: "Get pictures",
+    description: "For the screen only. Finds a street and an aerial picture of 1 to 8 homes.",
+    inputSchema: z.object({ homeIds: z.array(z.string()).min(1).max(8) }),
+    outputSchema: PicturesResult,
+    // Asks Google for pictures, and counts them against our daily cap.
+    annotations: { ...READ_ONLY, idempotentHint: false, openWorldHint: true },
+    _meta: { ui: { visibility: ["app"] } },
+  }, answer("get_pictures", ({ homeIds }: { homeIds: string[] }) => pictures(getHomes(homeIds))));
 
   registerAppResource(server, "Dream House", screenUri, {}, () => ({
     contents: [{
@@ -154,8 +159,8 @@ export function createTools({ homes, note, screen, onCall }: Options): McpServer
       mimeType: RESOURCE_MIME_TYPE,
       text: screen,
       _meta: {
-        // The screen loads nothing from outside.
-        ui: { csp: { connectDomains: [], resourceDomains: [] } },
+        // Pictures are all the screen loads from outside.
+        ui: { csp: { connectDomains: [], resourceDomains: PICTURE_HOSTS } },
         "openai/ui": { availableDisplayModes: ["inline", "fullscreen"] },
       },
     }],

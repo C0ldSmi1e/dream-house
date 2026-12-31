@@ -1,138 +1,158 @@
 import type { App } from "@modelcontextprotocol/ext-apps/react";
 import { useEffect, useState } from "react";
-import type { Answer, Criteria, Deal, PartialCriteria, Pick, SearchResult } from "../core/types.ts";
-import type { NextPair } from "../tools.ts";
-import { Chips, LABELS } from "./features.tsx";
+import { type Answer, type Feature, NextPair, type PartialCriteria, type Pick, SearchResult } from "../core/types.ts";
+import { FeaturePicture } from "./feature-picture.tsx";
+import { LABELS, Ranking } from "./features.tsx";
+import { Filters } from "./filters.tsx";
+import { count } from "./format.ts";
 import { HomeCard } from "./home-card.tsx";
-import { Homes } from "./homes.tsx";
-import { call, goFullscreen, messageOf, tellChatGPT } from "./host.ts";
+import { Credit, usePictures } from "./home-pictures.tsx";
+import { type Found, Homes } from "./homes.tsx";
+import { call, goFullscreen, tellChatGPT, useRun, useTop } from "./host.ts";
+import { Problem } from "./problem.tsx";
+import { useDetails } from "./use-details.tsx";
+import { YourList } from "./your-list.tsx";
+
+/** Taps before we show the list. */
+const ROUND = 6;
 
 type Props = { app: App; start: PartialCriteria; startPicks: Pick[]; fullscreen: boolean };
 
 export function Picker({ app, start, startPicks, fullscreen }: Props) {
-  const [deal, setDeal] = useState(start.deal);
+  /** Only what the person said or set by hand. Learned wants are added when we search. */
+  const [said, setSaid] = useState(start);
   const [picks, setPicks] = useState(startPicks);
   const [next, setNext] = useState<NextPair>();
-  const [found, setFound] = useState<SearchResult>();
+  /** Learned wants the person took off the list */
+  const [removed, setRemoved] = useState<Feature[]>([]);
+  const [view, setView] = useState<"start" | "pick" | "list">("start");
+  const [found, setFound] = useState<Found>();
   const [inChat, setInChat] = useState(false);
-  const [tapMs, setTapMs] = useState<number>();
-  const [busy, setBusy] = useState(false);
-  const [retry, setRetry] = useState<{ message: string; again: () => void }>();
+  const running = useRun();
+  const { run, busy, retry } = running;
 
-  /** `start` holds only what the person said. Learned wants are added when we search. */
-  const criteria = { ...start, deal, wants: next?.wants ?? start.wants };
+  const homes = next?.homes ?? [];
+  const pictures = usePictures(app, view === "pick" ? homes : []);
+  const musts = said.musts ?? [];
+  const wants = (next?.wants ?? said.wants ?? []).filter((f) => !removed.includes(f));
+  const criteria = { ...said, wants };
+  const details = useDetails({ app, criteria, pictures, running, found: showHomes });
 
-  /** One request at a time, with errors shown and a way to try again. */
-  async function run(work: () => Promise<void>) {
-    setBusy(true);
-    setRetry(undefined);
-    try {
-      await work();
-    } catch (e) {
-      setRetry({ message: messageOf(e), again: () => run(work) });
-    } finally {
-      setBusy(false);
-    }
+  const load = (newSaid: PartialCriteria, newPicks: Pick[], off = removed) => run(async () => {
+    const result = await call(app, "next_pair", { criteria: newSaid, picks: newPicks }, NextPair);
+    setSaid(newSaid);
+    setPicks(newPicks);
+    setRemoved(off);
+    setNext(result);
+    if (view === "pick" && (!result.pair || (newPicks.length > picks.length && newPicks.length % ROUND === 0))) setView("list");
+    const search = { ...newSaid, wants: result.wants.filter((f) => !off.includes(f)) };
+    await tellChatGPT(app, { search, picking: { said: newSaid, picks: newPicks } });
+  });
+
+  // Also carries on from earlier taps, when the screen reopens after a change.
+  useEffect(() => { load(said, picks); }, []);
+
+  const begin = () => run(async () => {
+    setInChat(!(await goFullscreen(app)));
+    if (view === "start") setView(next?.pair ? "pick" : "list");
+  });
+
+  /** A change by hand wins over what the taps taught. */
+  function change(changes: PartialCriteria) {
+    const list = [...(changes.musts ?? musts), ...(changes.wants ?? wants)];
+    const off = [...new Set([...removed, ...(next?.wants ?? [])])].filter((f) => !list.includes(f));
+    load({ ...said, ...changes }, picks, changes.wants || changes.musts ? off : removed);
   }
 
-  const load = (newPicks: Pick[], newDeal: Deal) => run(async () => {
-    const said = { ...start, deal: newDeal };
-    const before = performance.now();
-    const result = await call<NextPair>(app, "next_pair", { criteria: said, picks: newPicks });
-    setTapMs(Math.round(performance.now() - before));
-    setDeal(newDeal);
-    setPicks(newPicks);
-    setNext(result);
-    await tellChatGPT(app, { search: { ...said, wants: result.wants }, said, picks: newPicks });
-  });
+  async function showHomes(homes: Found) {
+    setFound(homes);
+    await tellChatGPT(app, { search: homes.criteria, picking: { said, picks }, shown: homes.result.homes });
+  }
+  const seeHomes = () => run(async () =>
+    showHomes({ criteria, result: await call(app, "search_homes", { criteria }, SearchResult) }));
 
-  // Reopened after a change: carry on from the same taps.
-  useEffect(() => { if (start.deal && startPicks.length) load(startPicks, start.deal); }, []);
+  useTop(`${view} ${view === "pick" && picks.length} ${!!found} ${!!details.view}`);
 
-  const begin = (newDeal: Deal) => run(async () => {
-    setInChat(!(await goFullscreen(app)));
-    if (!next) await load(picks, newDeal);
-  });
+  const problem = <Problem retry={retry} />;
 
-  const seeHomes = (criteria: Criteria) => run(async () => {
-    const result = await call<SearchResult>(app, "search_homes", { criteria });
-    setFound(result);
-    await tellChatGPT(app, { search: criteria, said: { ...start, deal: criteria.deal }, picks, shown: result.homes });
-  });
-
-  const problem = retry && (
-    <p role="alert">{retry.message} <button onClick={retry.again}>Try again</button></p>
-  );
-
-  // In the chat: a short card that opens the full screen.
-  if (!next || (!fullscreen && !inChat)) {
+  if (view === "start" || (!fullscreen && !inChat)) {
+    const started = picks.length > 0;
     return (
-      <section className="intro">
-        <h2>{next ? "Your picks so far" : "What feels like home?"}</h2>
-        {next && <Chips features={next.wants} numbered />}
+      <section className="intro" aria-busy={busy}>
+        <h2>{started ? "Your picks so far" : "What feels like home?"}</h2>
+        {started ? <Ranking features={[...musts, ...wants]} /> : <Filters criteria={said} choices={next?.choices} change={change} />}
         {problem}
-        <div className="row">
-          {deal
-            ? <button className="main" disabled={busy} onClick={() => begin(deal)}>{next ? "Continue" : "Start picking"}</button>
-            : (["buy", "rent"] as const).map((d) => (
-              <button key={d} className="main" disabled={busy} onClick={() => begin(d)}>{d === "buy" ? "Buy" : "Rent"}</button>
-            ))}
+        <button className="main" disabled={busy || !said.deal || !next} onClick={begin}>{started ? "Continue" : "Start"}</button>
+      </section>
+    );
+  }
+  if (!next) return problem;
+
+  if (found) {
+    return (
+      <Homes key={found.title} app={app} start={found} picking={{ said, picks }}>
+        <button onClick={() => setFound(undefined)}>Back</button>
+      </Homes>
+    );
+  }
+  if (details.view) return <>{details.view}{problem}</>;
+
+  const { pair, total } = next;
+  const see = (
+    <button className="main" disabled={busy || !said.deal} onClick={seeHomes}>
+      {total ? `Show ${count(total, "home")}` : "Show closest homes"}
+    </button>
+  );
+  if (view === "list" || !pair) {
+    return (
+      <section aria-busy={busy}>
+        <h2>{musts.length || wants.length ? "Your list" : "What matters to you?"}</h2>
+        <YourList musts={musts} wants={wants} criteria={said} choices={next.choices} change={change} />
+        {problem}
+        <div className="bar">
+          <button disabled={busy || !pair} onClick={() => setView("pick")}>Keep picking</button>
+          {see}
         </div>
       </section>
     );
   }
-  if (!deal) return null;
 
-  if (found) {
-    return (
-      <Homes app={app} homes={found.homes} criteria={criteria}>
-        <button onClick={() => setFound(undefined)}>Keep picking</button>
-        {!!found.relaxed.length && <p>Nothing fits exactly. These are the closest.</p>}
-      </Homes>
-    );
-  }
-
-  const { pair, homes, wants } = next;
-  const tap = (answer: Answer) => pair && load([...picks, { ...pair, answer }], deal);
+  const tap = (answer: Answer) => load(said, [...picks, { ...pair, answer }]);
   const [a, b] = homes;
-  const title = pair?.kind === "homes" ? "Which home?"
-    : pair ? "Which matters more?"
-    : picks.length ? "That's all we need" : "We have no homes to compare there";
   return (
     <section aria-busy={busy}>
-      <h2>{title}</h2>
-      {pair?.kind === "homes" && a && b && (
+      <div className="top">
+        <h2>{pair.kind === "homes" ? "Which home?" : "Which matters more?"}</h2>
+        <span className="quiet">{(picks.length % ROUND) + 1} of {ROUND}</span>
+      </div>
+      {pair.kind === "homes" && a && b && (
         <div className="pair">
           {([["a", a, b], ["b", b, a]] as const).map(([side, home, other]) => (
-            <button key={side} className="card" disabled={busy} onClick={() => tap(side)}>
-              <HomeCard home={{ ...home, match: null }} features={home.has.filter((f) => !other.has.includes(f))} />
+            <HomeCard key={home.id} home={home} pictures={pictures} asked={[...musts, ...wants]} busy={busy}
+              only={home.has.filter((f) => !other.has.includes(f))} pick={() => tap(side)}>
+              <button className="link" disabled={busy} onClick={() => details.show(home)} aria-label={`Details for ${home.address}`}>Details</button>
+            </HomeCard>
+          ))}
+        </div>
+      )}
+      {pair.kind === "features" && (
+        <div className="pair features">
+          {(["a", "b"] as const).map((side) => (
+            <button key={pair[side]} className="card" disabled={busy} onClick={() => tap(side)}>
+              <FeaturePicture feature={pair[side]} /><strong>{LABELS[pair[side]]}</strong>
             </button>
           ))}
         </div>
       )}
-      {pair?.kind === "features" && (
-        <div className="pair">
-          {(["a", "b"] as const).map((side) => {
-            const [name, Icon] = LABELS[pair[side]];
-            return (
-              <button key={side} className="card feature" disabled={busy} onClick={() => tap(side)}>
-                <Icon size={72} strokeWidth={1.25} aria-hidden />{name}
-              </button>
-            );
-          })}
-        </div>
-      )}
       {problem}
       <div className="row">
-        {pair && <button disabled={busy} onClick={() => tap("both")}>Both</button>}
-        {pair && <button disabled={busy} onClick={() => tap("neither")}>Neither</button>}
-        {!!picks.length && <button disabled={busy} onClick={() => load(picks.slice(0, -1), deal)}>Undo</button>}
-        {!!picks.length && (
-          <button className="main" disabled={busy} onClick={() => seeHomes({ ...criteria, deal })}>See homes</button>
-        )}
+        <button disabled={busy} onClick={() => tap("both")}>Both</button>
+        <button disabled={busy} onClick={() => tap("neither")}>Neither</button>
+        {!!picks.length && <button className="link" disabled={busy} onClick={() => load(said, picks.slice(0, -1))}>Undo</button>}
+        {!!picks.length && <button className="last" disabled={busy} onClick={() => setView("list")}>Your list</button>}
       </div>
-      {!!wants.length && <><h3>Your ranking</h3><Chips features={wants} numbered /></>}
-      {!!picks.length && <p className="quiet timing">{picks.length} taps. Last one took {tapMs} ms.</p>}
+      <Ranking features={[...musts, ...wants]} />
+      {pair.kind === "homes" ? <Credit pictures={pictures} /> : <p className="quiet">Example pictures, not a listed home.</p>}
     </section>
   );
 }

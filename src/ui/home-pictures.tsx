@@ -1,0 +1,59 @@
+import type { App } from "@modelcontextprotocol/ext-apps/react";
+import { useEffect, useState } from "react";
+import { type HomeSummary, PicturesResult } from "../core/types.ts";
+import { call } from "./host.ts";
+import { HouseDrawing } from "./house-drawing.tsx";
+
+/** Homes without a location are the made-up ones, so we draw them. */
+export type Pictures = PicturesResult | "loading" | "failed" | "drawings";
+
+/** One request for all homes on screen, because Google and USGS pictures can't be mixed. */
+export function usePictures(app: App, homes: HomeSummary[]): Pictures {
+  const ids = homes.filter((h) => h.location).map((h) => h.id).join();
+  const [found, setFound] = useState<{ ids: string; pictures: Pictures }>();
+  useEffect(() => {
+    if (!ids) return;
+    let current = true;
+    call(app, "get_pictures", { homeIds: ids.split(",") }, PicturesResult)
+      .catch((): Pictures => "failed")
+      .then((pictures) => { if (current) setFound({ ids, pictures }); });
+    return () => { current = false; };
+  }, [ids]);
+  if (!ids) return "drawings";
+  return found?.ids === ids ? found.pictures : "loading";
+}
+
+/** The front and the lot. Only what we have, and never another home's picture. */
+export function HomePictures({ home, pictures }: { home: HomeSummary; pictures: Pictures }) {
+  if (pictures === "drawings") return <HouseDrawing home={home} />;
+  if (pictures === "loading") return <span className="photo wide" />;
+  const mine = pictures === "failed" ? undefined : pictures.homes.find((p) => p.id === home.id);
+  if (!mine?.above) return <span className="photo wide none">No picture</span>;
+  // USGS has no street pictures at all, so its lot picture gets the room.
+  if (pictures !== "failed" && pictures.source === "USGS") return <Photo wide url={mine.above} alt={`${home.address} from above`} />;
+  return (
+    <div className="photos">
+      {mine.front ? <Photo url={mine.front} alt={`Street view of ${home.address}`} /> : <span className="photo none">No street picture</span>}
+      <Photo url={mine.above} alt={`${home.address} from above`} />
+    </div>
+  );
+}
+
+function Photo({ url, alt, wide }: { url: string; alt: string; wide?: boolean }) {
+  const [failed, setFailed] = useState(false);
+  const shape = wide ? "photo wide" : "photo";
+  if (failed) return <span className={`${shape} none`}>No picture</span>;
+  return <img className={shape} src={url} alt={alt} onError={() => setFailed(true)} />;
+}
+
+/** Says where the pictures come from, and what they are not. */
+export function Credit({ pictures }: { pictures: Pictures }) {
+  return (
+    <p className="quiet">
+      {pictures === "drawings" ? "Drawings. "
+        : pictures === "failed" ? "Pictures didn't load. "
+        : pictures !== "loading" && <><span translate="no" className="source">{pictures.source}</span>. </>}
+      Small pictures are examples.
+    </p>
+  );
+}

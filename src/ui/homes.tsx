@@ -1,62 +1,85 @@
 import type { App } from "@modelcontextprotocol/ext-apps/react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import type { Feature, Home, HomeSummary, PartialCriteria } from "../core/types.ts";
-import { Chips, LABELS } from "./features.tsx";
+import { type PartialCriteria, SearchResult } from "../core/types.ts";
+import { LABELS, Ranking } from "./features.tsx";
+import { bedRange, count, LOOSENED, money, wanted } from "./format.ts";
 import { HomeCard } from "./home-card.tsx";
-import { call, goFullscreen, messageOf } from "./host.ts";
-import { HouseDrawing } from "./house-drawing.tsx";
+import { Credit, usePictures } from "./home-pictures.tsx";
+import { call, type Picking, tellChatGPT, useRun, useTop } from "./host.ts";
+import { Problem } from "./problem.tsx";
+import { useDetails } from "./use-details.tsx";
 
-type Props = { app: App; homes: HomeSummary[]; criteria: PartialCriteria; children?: ReactNode };
+const PAGE = 8;
 
-export function Homes({ app, homes, criteria, children }: Props) {
-  const [open, setOpen] = useState<{ home: Home; summary: HomeSummary }>();
-  const [error, setError] = useState("");
-  const asked = [...(criteria.musts ?? []), ...(criteria.wants ?? [])];
-  const goodFirst = (h: HomeSummary) =>
-    [...new Set([...asked.filter((f) => h.has.includes(f)), ...h.has])];
+export type Found = { criteria: PartialCriteria; result: SearchResult; offset?: number; title?: string };
+type Props = { app: App; start: Found; picking?: Picking; children?: ReactNode };
 
-  async function details(summary: HomeSummary) {
-    setError("");
-    try {
-      const { homes: [home] } = await call<{ homes: Home[] }>(app, "get_homes", { homeIds: [summary.id] });
-      if (!home) throw new Error("Home not found");
-      setOpen({ home, summary });
-      await goFullscreen(app);
-    } catch (e) {
-      setError(messageOf(e));
-    }
-  }
+export function Homes({ app, start, picking, children }: Props) {
+  const [found, setFound] = useState(start);
+  const { criteria, result, title, offset = 0 } = found;
+  const pictures = usePictures(app, result.homes);
+  const running = useRun();
+  const { run, busy, retry } = running;
 
-  if (open) return <Details {...open} close={() => setOpen(undefined)} />;
+  const show = (next: Found) => {
+    setFound(next);
+    return tellChatGPT(app, { search: next.criteria, picking, shown: next.result.homes });
+  };
+  const search = (criteria: PartialCriteria, offset = 0) => run(async () =>
+    show({ criteria, offset, result: await call(app, "search_homes", { criteria, offset }, SearchResult) }));
+  const details = useDetails({ app, criteria, pictures, running, found: show });
+
+  useTop(details.view ? "details" : JSON.stringify(result.homes.map((h) => h.id)));
+
+  if (details.view) return <>{details.view}<Problem retry={retry} /></>;
+  const places = result.byPlace.filter((p) => p.total > 0)
+    .sort((a, b) => (b.topMatch ?? 0) - (a.topMatch ?? 0) || b.total - a.total).slice(0, 6);
   return (
-    <section className="homes">
+    <section className="homes" aria-busy={busy}>
       {children}
-      <Asked criteria={criteria} />
-      {error && <p role="alert">{error}</p>}
-      <ul className="track">
-        {homes.map((h) => (
-          <li key={h.id} className="card">
-            <HomeCard home={h} features={goodFirst(h)}>
-              <button onClick={() => details(h)} aria-label={`Details for ${h.address}`}>Details</button>
+      <header>
+        {title && <h2>{title}</h2>}
+        <Asked criteria={criteria} />
+        {!title && <Ranking features={wanted(criteria)} />}
+      </header>
+      {!!result.relaxed.length && (
+        <p>Nothing fits exactly. The closest, without your {[...new Set(result.relaxed.map((f) => LOOSENED[f]))].join(" and ")}:</p>
+      )}
+      {!result.homes.length && <p>No homes there yet.</p>}
+      {places.length > 1 && (
+        <div className="row" role="group" aria-label="Places">
+          {places.map((p) => (
+            <button key={p.place} className="chip" disabled={busy} onClick={() => search({ ...criteria, places: [p.place] })}>
+              {p.place}{p.topMatch !== null ? <b>{p.topMatch}%</b> : <b>{p.total}</b>}
+            </button>
+          ))}
+        </div>
+      )}
+      <Problem retry={retry} />
+      <ul className="track" key={result.homes[0]?.id}>
+        {result.homes.map((h) => (
+          <li key={h.id}>
+            <HomeCard home={h} pictures={pictures} asked={wanted(criteria)}>
+              <button className="link" disabled={busy} onClick={() => details.show(h)} aria-label={`Details for ${h.address}`}>Details</button>
             </HomeCard>
           </li>
         ))}
       </ul>
+      {result.total > PAGE && (
+        <div className="row">
+          <button className="icon" aria-label="Previous homes" disabled={busy || !offset} onClick={() => search(criteria, offset - PAGE)}><ChevronLeft size={20} /></button>
+          <button className="icon" aria-label="More homes" disabled={busy || offset + PAGE >= result.total} onClick={() => search(criteria, offset + PAGE)}><ChevronRight size={20} /></button>
+          <span className="quiet">{offset + 1} to {Math.min(offset + PAGE, result.total)} of {count(result.total, "home")}</span>
+        </div>
+      )}
+      <Credit pictures={pictures} />
     </section>
   );
 }
 
-const count = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`;
-
-function bedRange({ bedsMin: min, bedsMax: max }: PartialCriteria) {
-  if (max === undefined) return min && `${min}+ beds`;
-  if (min === max) return count(max, "bed");
-  return min ? `${min} to ${max} beds` : `Up to ${count(max, "bed")}`;
-}
-
 /** Shows what was searched, so a wrong repeat by ChatGPT is easy to spot. */
 function Asked({ criteria: c }: { criteria: PartialCriteria }) {
-  const money = (n: number) => `$${n.toLocaleString("en-US")}`;
   const parts = [
     c.deal === "buy" ? "Buy" : c.deal === "rent" && "Rent",
     ...(c.places ?? []),
@@ -64,40 +87,12 @@ function Asked({ criteria: c }: { criteria: PartialCriteria }) {
     c.priceMax && `Up to ${money(c.priceMax)}`,
     bedRange(c),
     c.bathsMin && `${c.bathsMin}+ baths`,
-    ...(c.musts ?? []).map((f) => `Must: ${LABELS[f][0]}`),
+    ...(c.musts ?? []).map((f) => `Must: ${LABELS[f]}`),
   ].filter(Boolean);
   return (
-    <header>
+    <>
       <p className="asked">{parts.join(" · ")}</p>
-      {!!c.wants?.length && <Chips features={c.wants} numbered />}
       {!!c.cannotCheck?.length && <p className="quiet">Can't check: {c.cannotCheck.join(", ")}</p>}
-    </header>
-  );
-}
-
-function Details({ home, summary, close }: { home: Home; summary: HomeSummary; close: () => void }) {
-  const list = (value: string) =>
-    (Object.keys(home.facts) as Feature[]).filter((f) => home.facts[f].value === value);
-  return (
-    <section className="details">
-      <button onClick={close}>Back</button>
-      <h2>{home.address}<small>{home.place} {home.zip}</small></h2>
-      <HouseDrawing home={summary} />
-      <p className="facts">
-        <strong>${home.price.toLocaleString("en-US")}</strong>
-        <span>{home.beds === null ? "Beds unknown" : count(home.beds, "bed")}</span>
-        <span>{home.baths === null ? "Baths unknown" : count(home.baths, "bath")}</span>
-        <span>{home.sqft === null ? "Size unknown" : `${home.sqft.toLocaleString("en-US")} sq ft`}</span>
-        <span>{home.yearBuilt === null ? "Year unknown" : `Built ${home.yearBuilt}`}</span>
-      </p>
-      <h3>Has</h3>
-      <Chips features={list("yes")} />
-      <h3>Doesn't have</h3>
-      <Chips features={list("no")} />
-      {!!list("unknown").length && <><h3>We don't know</h3><Chips features={list("unknown")} /></>}
-      <h3>Walk to</h3>
-      <p>{home.nearby.map((n) => `${n.what} ${n.minutesWalk} min`).join(" · ")}</p>
-      <p className="quiet">{home.listingOffice ?? "Listing office unknown"}. As of {home.asOf}.</p>
-    </section>
+    </>
   );
 }

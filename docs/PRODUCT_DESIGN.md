@@ -42,8 +42,8 @@ People who know what they want can type it at any point.
 | Homes for sale and for rent | [RentCast](https://developers.rentcast.io/reference/property-listings-schema) | 50 free calls a month. No photos, descriptions or features such as a garage |
 | Features, such as an enclosed porch, garage or basement | Free public records | Good in the Chicago area, thin in the Bay Area |
 | Home fronts | [Google Street View](https://developers.google.com/maps/documentation/streetview/policies) | Load live, don't store. May be old or missing |
-| Lots from above | [USGS aerial photos](https://www.usgs.gov/centers/eros/science/usgs-eros-archive-aerial-photography-national-agriculture-imagery-program-naip) | Public domain, a bit blurry |
-| Feature examples, such as a garage | [Unsplash](https://help.unsplash.com/api-guidelines/unsplash-api-guidelines) | Needs credit. Never shown as a specific home |
+| Lots from above | Google satellite, or [USGS aerial photos](https://www.usgs.gov/centers/eros/science/usgs-eros-archive-aerial-photography-national-agriculture-imagery-program-naip) without a key or past the daily cap | Never mix the two on one screen: [Google's terms](https://cloud.google.com/maps-platform/terms) (3.2.3e) |
+| Feature examples, such as a garage | Our own drawings. [Unsplash](https://unsplash.com/license) photos next | Never shown as a specific home |
 | Shops, parks and flood risk | Overture Maps and FEMA | FEMA usage limits not checked |
 
 - **Results must be real homes.** Made-up homes are only for the mockup.

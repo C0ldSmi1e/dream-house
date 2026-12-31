@@ -53,7 +53,7 @@ flowchart TB
 | Nearby shops, cafes, parks and trains | [Overture Maps](https://docs.overturemaps.org/guides/places) | Free |
 | Flood zones | FEMA | Free. Usage limits not checked |
 | Home fronts | [Google Street View](https://developers.google.com/maps/billing-and-pricing/pricing), loaded live and never stored | 10,000 a month free |
-| Lots from above | USGS aerial photos | Free |
+| Lots from above | [Google satellite](https://developers.google.com/maps/documentation/maps-static), or USGS aerial photos past the cap | 10,000 a month free. USGS is free |
 
 **Two kinds of place**
 - **Prepared areas** (Bay Area and Chicago area): all sale listings, joined to public records and maps ahead of time.
@@ -91,7 +91,8 @@ Counts come from Realtor.com, at 500 per call: Bay Area 6,919 ([San Francisco-Oa
 - The key lives only in `.env` on the server. It never goes in git, chat, logs or a second machine.
 - Every raw response is saved. Development and tests replay saved copies and never call RentCast.
 - One search can use at most 1 live call. When they run out, we say so and offer places already loaded.
-- Google: set its own [daily quota](https://developers.google.com/maps/billing-and-pricing/manage-costs) to 320, which blocks further requests. After that we show aerial photos.
+- Google: we count each picture before it loads and stop at 300 of each type a day, at most 9,300 a month. Google's own [daily quota](https://developers.google.com/maps/billing-and-pricing/manage-costs) is set to 300 too, with 0 unsigned requests. After that we show USGS aerial photos.
+- Every Google picture URL is [signed](https://developers.google.com/maps/digital-signature) on our server. The key is visible in the URL, but is useless without the secret, which stays in `.env`.
 
 **Trade-off:** listings refresh monthly, so some will be gone. Every result shows its "as of" date. Refresh right before the demo.
 
@@ -111,7 +112,7 @@ Counts come from Realtor.com, at 500 per call: Bay Area 6,919 ([San Francisco-Oa
 
 **Features** are a fixed list, so ChatGPT maps free words onto it: `enclosed_porch`, `garage`, `basement`, `fireplace`, `central_air`, `big_yard`, `older_home`, `newer_home`, `single_story`, `no_hoa`, `near_park`, `near_train`, `near_cafe`, `near_grocery`, `quiet_street`, `low_flood_risk`. This is a draft until we see real records.
 
-### The five tools
+### The tools
 
 | Tool | Used by | Input | Output |
 |---|---|---|---|
@@ -119,7 +120,8 @@ Counts come from Realtor.com, at 500 per call: Bay Area 6,919 ([San Francisco-Oa
 | `search_homes` | ChatGPT, screen | `criteria`, `offset` | Up to 8 homes, best first, plus totals per place |
 | `show_homes` | ChatGPT | `homeIds` (1 to 8), `criteria` | Opens the screen with cards for those homes |
 | `get_homes` | ChatGPT, screen | `homeIds` (1 to 4) | Every fact with value, source and date, plus what is nearby and the listing office |
-| `next_pair` | Screen only | `criteria`, `picks` (all taps so far, up to 40) | The next pair and the updated `wants` |
+| `next_pair` | Screen only | `criteria`, `picks` (all taps so far, up to 40) | The next pair, the updated `wants`, how many homes fit, and what the person can choose from |
+| `get_pictures` | Screen only | `homeIds` (1 to 8) | A street and an aerial picture of each home, all from Google or all from USGS |
 
 `search_homes` returns:
 

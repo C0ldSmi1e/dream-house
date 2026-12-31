@@ -118,3 +118,38 @@ export const Pick = z.discriminatedUnion("kind", [
 ]);
 export type Pick = z.infer<typeof Pick>;
 export type Answer = Pick["answer"];
+
+/** What the person can choose from, taken from the homes we have. */
+export const Choices = z.object({
+  places: z.array(z.string()),
+  price: z.object({ min: z.number(), max: z.number() }).nullable().describe("Where most prices fall"),
+  features: z.array(Feature).describe("Features at least one of these homes has"),
+});
+export type Choices = z.infer<typeof Choices>;
+
+export const NextPair = z.object({
+  pair: Pair.nullable(),
+  homes: z.array(HomeSummary).describe("The two homes, when the pair is homes"),
+  wants: z.array(Feature),
+  total: z.number().describe("How many homes fit so far"),
+  choices: Choices,
+});
+export type NextPair = z.infer<typeof NextPair>;
+
+export const HomePictures = z.object({
+  id: z.string(),
+  front: z.url().nullable(),
+  frontDate: z.string().nullable().describe('"2022-06"'),
+  above: z.url().nullable(),
+});
+export type HomePictures = z.infer<typeof HomePictures>;
+
+export const PicturesResult = z.object({ source: z.enum(["Google Maps", "USGS"]), homes: z.array(HomePictures) });
+export type PicturesResult = z.infer<typeof PicturesResult>;
+
+/** What the screen gets from the two tools that open it. */
+export const ScreenData = z.discriminatedUnion("view", [
+  z.object({ view: z.literal("picking"), criteria: PartialCriteria, picks: z.array(Pick) }),
+  z.object({ view: z.literal("homes"), criteria: PartialCriteria, homes: z.array(HomeSummary), note: z.string() }),
+]);
+export type ScreenData = z.infer<typeof ScreenData>;
