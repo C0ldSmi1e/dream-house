@@ -2,12 +2,12 @@
 
 How we build what [PRODUCT_DESIGN.md](PRODUCT_DESIGN.md) describes, for $0 a month in data costs.
 
-- **Stage:** design approved, nothing built yet. Last updated 2026-12-31.
+- **Stage:** design approved. The test plugin (section 9, step 2) is built with made-up homes, and not yet tried in ChatGPT. Last updated 2026-12-31.
 - **How to read this:** facts with links come from public docs. No real home record has been checked yet. Section 8 lists what could prove this design wrong.
 
 ## 1. Overview
 
-One Docker container on Daniel's server, with one SQLite file.
+One Docker container on Daniel's server, with one SQLite file. Cloudflare Tunnel puts it online with HTTPS and reaches it at `http://dream-house:3000`, so the server opens no port.
 
 **The main idea:** everything a person wants fits in one small object, called **criteria** (section 4). Typing and tapping both edit it, and every search takes the whole thing. The server remembers no users or searches.
 
@@ -34,8 +34,8 @@ flowchart TB
 | Part | Its one job | Built with |
 |---|---|---|
 | ChatGPT | Turns words into criteria and explains results. Never invents homes | - |
-| Screen | Turns taps into criteria, keeps the taps, loads photos | React |
-| Tools | Check input, call the parts below, shape the answer. No logic | TypeScript, MCP over HTTPS at `/mcp` |
+| Screen | Turns taps into criteria, keeps the taps, loads photos | React, bundled by Bun |
+| Tools | Check input, call the parts below, shape the answer. No logic | TypeScript on [Bun](https://bun.com/docs), MCP over HTTPS at `/mcp` |
 | Core | Filters, ranks, learns. Pure functions, no network or database | TypeScript |
 | Home store | Homes, facts, RentCast call count | SQLite file on a Docker volume |
 | Loader | Builds home profiles. The only part that fetches outside data | A command in the same container |
@@ -101,7 +101,7 @@ Counts come from Realtor.com, at 500 per call: Bay Area 6,919 ([San Francisco-Oa
 | Field | Type | Meaning |
 |---|---|---|
 | `deal` | `buy` or `rent` | Required to search |
-| `places` | up to 5 of "City, ST" or ZIP | Empty means the prepared areas |
+| `places` | up to 5 of "City, ST", ZIP, "Bay Area" or "Chicago area" | Empty means both prepared areas |
 | `priceMin`, `priceMax` | number | Dollars, per month for rent |
 | `bedsMin`, `bathsMin` | number | Minimums |
 | `musts` | up to 5 features | Filter homes out |
@@ -114,7 +114,7 @@ Counts come from Realtor.com, at 500 per call: Bay Area 6,919 ([San Francisco-Oa
 
 | Tool | Used by | Input | Output |
 |---|---|---|---|
-| `start_picking` | ChatGPT | `criteria`, all fields optional | Opens the tap screen with the first pair |
+| `start_picking` | ChatGPT | `criteria`, all fields optional | Opens the tap screen, which then asks `next_pair` for the first pair |
 | `search_homes` | ChatGPT, screen | `criteria`, `offset` | Up to 8 homes, best first, plus totals per place |
 | `show_homes` | ChatGPT | `homeIds` (1 to 8), `criteria` | Opens the screen with cards for those homes |
 | `get_homes` | ChatGPT, screen | `homeIds` (1 to 4) | Every fact with value, source and date, plus what is nearby and the listing office |
@@ -125,9 +125,10 @@ Counts come from Realtor.com, at 500 per call: Bay Area 6,919 ([San Francisco-Oa
 | Field | Meaning |
 |---|---|
 | `criteria` | What was searched, repeated back |
-| `total` | How many homes fit |
-| `relaxed` | The filter we loosened because nothing fit, or `null` |
-| `homes[]` | `id`, `address`, `place`, `price`, `beds`, `baths`, `match`, `has`, `lacks`, `unknown` |
+| `total` | How many homes fit everything |
+| `relaxed` | The filters we loosened because nothing fit, usually one. Then `total` is 0 and `homes` are the closest |
+| `note` | Something ChatGPT must say, such as "these homes are made up" |
+| `homes[]` | `id`, `address`, `place`, `price`, `beds`, `baths`, `match`, `has` (every known feature), `lacks` and `unknown` (only Musts and wants) |
 | `byPlace[]` | `place`, `status`, `asOf`, `total`, `medianPrice`, `topMatch` |
 
 `status` is `ready`, `unknown_place` or `live_limit_reached`.
@@ -154,7 +155,9 @@ sequenceDiagram
   participant V as Our server
   P->>C: I don't know what I want
   C->>V: start_picking
-  V->>S: opens with first pair
+  V->>S: opens
+  S->>V: next_pair with no taps
+  V->>S: first pair
   loop each tap
     P->>S: taps a picture
     S->>V: next_pair with all taps
@@ -178,7 +181,7 @@ Someone who knows what they want skips the picking.
 3. **Learn:** replay all taps from the start. Picking home A raises the features only A has and lowers those only B has. "Both" raises both, and "Neither" lowers both. Undo removes the last tap.
 4. **Ask next:** choose the pair that tests the features we are least sure about.
 5. **What the user set wins.** While picking, `criteria.wants` holds only what the user typed or placed by hand. `next_pair` keeps those first, in that order, and adds learned wants after them.
-6. **No exact match:** relax one filter at a time and show the closest homes.
+6. **No exact match:** find the home that misses the fewest filters by the least, loosen only those, and show the closest homes first.
 
 A throwaway version ran on 1,500 made-up homes. Simulated users' favorite feature reached the top 3 in 71% of runs after 12 taps and 84% after 20. That shows the method can learn, not how it does with real people.
 
@@ -219,6 +222,8 @@ Condos are reported separately, because units are harder to match and Cook Count
 If we load soon after, these 2 calls count as the first pages of the full load.
 
 ## 8. Untested
+
+[CHATGPT_TEST.md](CHATGPT_TEST.md) has the steps for the test plugin questions.
 
 | Question | How we find out |
 |---|---|

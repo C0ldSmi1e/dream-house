@@ -18,6 +18,7 @@ Dream House is a ChatGPT plugin that finds real US homes. People react to pictur
 5. **Prove it works.** Run it, test what could break, and say what you didn't check.
 6. **Check the docs, not your memory.** ChatGPT plugins change often.
 7. **Write for people.** Clear names, short docs, small PRs. Lead with the point.
+8. **File names are kebab-case**, such as `top-bar.tsx`.
 
 ## Hard limits
 
@@ -25,10 +26,23 @@ Dream House is a ChatGPT plugin that finds real US homes. People react to pictur
 - No keys or raw data in git.
 - Ask Daniel before spending money or doing anything that can't be undone.
 
+## Commands
+
+[Bun](https://bun.com/docs) 1.4 is the runtime, package manager, bundler and test runner. Don't add Node, npm or Vite. Bun runs the TypeScript directly, so only the screen has a build step.
+
+| Command | Does |
+|---|---|
+| `bun install` | Installs everything |
+| `bun run dev` | Builds the screen, then runs the server on port 3000 |
+| `bun test` | Runs every `*.test.ts` in `test/` |
+| `bun run check` | Checks types |
+| `docker compose up -d --build` | Runs it like the real server. Needs a Docker network: `docker network create tunnel-net`. Files that must survive go in `/app/data` |
+
 ## Resources
 
 - [Product design](docs/PRODUCT_DESIGN.md): what we build and why. Read before changing what users see.
 - [System design](docs/SYSTEM_DESIGN.md): parts, tools, data and build order. Read before writing code.
+- [ChatGPT test](docs/CHATGPT_TEST.md): how to put the plugin online and what to try in ChatGPT.
 - [ChatGPT plugin docs](https://developers.openai.com/plugins): [tools](https://developers.openai.com/plugins/plan/tools), [UI](https://developers.openai.com/plugins/build/chatgpt-ui), [testing](https://developers.openai.com/plugins/deploy/connect-chatgpt)
 - [RentCast docs](https://developers.rentcast.io/reference/property-listings-schema): listing fields
 - [Clickable mockup](https://claude.ai/artifact/BzyGDVLt62GXFi56dUC4st): how it should feel. Its homes are made up.
