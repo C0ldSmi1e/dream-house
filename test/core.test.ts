@@ -12,6 +12,7 @@ function home(facts: Facts = {}, rest: Partial<Home> = {}): Home {
   return {
     id: `t${next++}`, address: "1 Test St", place: "Springfield, IL", zip: "62701", area: "Test area",
     deal: "buy", price: 500_000, beds: 3, baths: 2, sqft: 1500, yearBuilt: 1980, asOf: "2026-01-01",
+    location: null, type: "House", listedOn: null,
     listingOffice: "Office", nearby: [],
     facts: Object.fromEntries(FEATURES.map((f) =>
       [f, { value: facts[f] ?? "no", source: "test", asOf: null }])) as Home["facts"],
@@ -21,18 +22,26 @@ function home(facts: Facts = {}, rest: Partial<Home> = {}): Home {
 const ids = (homes: { id: string }[]) => homes.map((h) => h.id);
 
 test("wants higher in the list weigh more, and unknown counts half", () => {
-  assert.equal(matchPercent(home({ porch: "yes" }), ["porch", "garage"]), 67);
-  assert.equal(matchPercent(home({ garage: "yes" }), ["porch", "garage"]), 33);
-  assert.equal(matchPercent(home({ porch: "unknown" }), ["porch"]), 50);
+  assert.equal(matchPercent(home({ enclosed_porch: "yes" }), ["enclosed_porch", "garage"]), 67);
+  assert.equal(matchPercent(home({ garage: "yes" }), ["enclosed_porch", "garage"]), 33);
+  assert.equal(matchPercent(home({ enclosed_porch: "unknown" }), ["enclosed_porch"]), 50);
   assert.equal(matchPercent(home(), []), null);
 });
 
 test("a Must removes homes without it, and keeps unknown ones last", () => {
   const has = home({ garage: "yes" });
-  const unsure = home({ garage: "unknown", porch: "yes" });
-  const result = searchHomes([unsure, home({ porch: "yes" }), has], { deal: "buy", musts: ["garage"], wants: ["porch"] });
+  const unsure = home({ garage: "unknown", enclosed_porch: "yes" });
+  const result = searchHomes([unsure, home({ enclosed_porch: "yes" }), has], { deal: "buy", musts: ["garage"], wants: ["enclosed_porch"] });
   assert.deepEqual(ids(result.homes), [has.id, unsure.id]);
   assert.deepEqual(result.homes[1]!.unknown, ["garage"]);
+});
+
+test("homes with unknown beds stay, but rank last and never become zero", () => {
+  const unsure = home({}, { beds: null, price: 100_000 });
+  const fits = home({}, { beds: 3 });
+  const result = searchHomes([unsure, home({}, { beds: 1 }), fits], { deal: "buy", bedsMin: 2 });
+  assert.deepEqual(ids(result.homes), [fits.id, unsure.id]);
+  assert.equal(result.homes[1]!.beds, null);
 });
 
 test("when nothing fits, it shows the closest homes and says what gave", () => {
@@ -72,16 +81,16 @@ test("offset pages through without repeats", () => {
 });
 
 test("taps teach wants, and what the person set stays first", () => {
-  const a = home({ porch: "yes" });
+  const a = home({ enclosed_porch: "yes" });
   const b = home({ garage: "yes" });
   const picks: Pick[] = [{ kind: "homes", a: a.id, b: b.id, answer: "a" }];
   const wants = (typed: Feature[]) => rankWants(learnTaste([a, b], picks), { wants: typed });
-  assert.deepEqual(wants([]), ["porch"]);
-  assert.deepEqual(wants(["garage"]), ["garage", "porch"]);
+  assert.deepEqual(wants([]), ["enclosed_porch"]);
+  assert.deepEqual(wants(["garage"]), ["garage", "enclosed_porch"]);
 });
 
 test("pairs never repeat, skip Musts and features no home has, and end", () => {
-  const some: Feature[] = ["porch", "garage", "fireplace"];
+  const some: Feature[] = ["enclosed_porch", "garage", "fireplace"];
   const homes = Array.from({ length: 20 }, (_, i) =>
     home(Object.fromEntries(some.map((f, bit) => [f, (i >> bit) & 1 ? "yes" : "no"]))));
   const criteria = { deal: "buy" as const, musts: ["garage" as const] };
@@ -96,6 +105,6 @@ test("pairs never repeat, skip Musts and features no home has, and end", () => {
   assert.ok(keys.length > 2);
   assert.equal(new Set(keys).size, keys.length);
   for (const p of picks.filter((p) => p.kind === "features")) {
-    assert.deepEqual([p.a, p.b].sort(), ["fireplace", "porch"]);
+    assert.deepEqual([p.a, p.b].sort(), ["enclosed_porch", "fireplace"]);
   }
 });

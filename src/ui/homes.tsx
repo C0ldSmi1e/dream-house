@@ -85,8 +85,10 @@ function Details({ home, summary, close }: { home: Home; summary: HomeSummary; c
       <HouseDrawing home={summary} />
       <p className="facts">
         <strong>${home.price.toLocaleString("en-US")}</strong>
-        <span>{count(home.beds, "bed")}</span><span>{count(home.baths, "bath")}</span>
-        <span>{home.sqft.toLocaleString("en-US")} sq ft</span><span>Built {home.yearBuilt}</span>
+        <span>{home.beds === null ? "Beds unknown" : count(home.beds, "bed")}</span>
+        <span>{home.baths === null ? "Baths unknown" : count(home.baths, "bath")}</span>
+        <span>{home.sqft === null ? "Size unknown" : `${home.sqft.toLocaleString("en-US")} sq ft`}</span>
+        <span>{home.yearBuilt === null ? "Year unknown" : `Built ${home.yearBuilt}`}</span>
       </p>
       <h3>Has</h3>
       <Chips features={list("yes")} />
@@ -95,7 +97,7 @@ function Details({ home, summary, close }: { home: Home; summary: HomeSummary; c
       {!!list("unknown").length && <><h3>We don't know</h3><Chips features={list("unknown")} /></>}
       <h3>Walk to</h3>
       <p>{home.nearby.map((n) => `${n.what} ${n.minutesWalk} min`).join(" · ")}</p>
-      <p className="quiet">{home.listingOffice}. As of {home.asOf}.</p>
+      <p className="quiet">{home.listingOffice ?? "Listing office unknown"}. As of {home.asOf}.</p>
     </section>
   );
 }

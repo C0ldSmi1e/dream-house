@@ -5,7 +5,7 @@ import {
 import type { Feature } from "../core/types.ts";
 
 export const LABELS: Record<Feature, [name: string, icon: LucideIcon]> = {
-  porch: ["Porch", Sofa],
+  enclosed_porch: ["Enclosed porch", Sofa],
   garage: ["Garage", Warehouse],
   basement: ["Basement", SquareStack],
   fireplace: ["Fireplace", Flame],

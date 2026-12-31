@@ -5,8 +5,10 @@ import {
 
 /** How far a home is from a filter, as a share of it. 0 means it fits. */
 function miss(home: Home, c: PartialCriteria, filter: Loosenable): number {
-  const under = (value: number, min = 0) => (value < min ? (min - value) / min : 0);
-  const over = (value: number, max = Infinity) => (value > max ? (value - max) / Math.max(max, 1) : 0);
+  // Unknown is not a miss. Those homes stay, but rank last.
+  const under = (value: number | null, min = 0) => (value !== null && value < min ? (min - value) / min : 0);
+  const over = (value: number | null, max = Infinity) =>
+    (value !== null && value > max ? (value - max) / Math.max(max, 1) : 0);
   switch (filter) {
     case "priceMin": return under(home.price, c.priceMin);
     case "priceMax": return over(home.price, c.priceMax);
@@ -39,6 +41,12 @@ export function findHomes(homes: Home[], c: PartialCriteria): { homes: Home[]; r
   return { homes: inPlace.filter((h) => missed(h, c).every((f) => relaxed.includes(f))), relaxed };
 }
 
+/** How many of the filters we can't check for this home. */
+function countUnsure(home: Home, c: PartialCriteria): number {
+  const musts = (c.musts ?? []).filter((f) => home.facts[f].value === "unknown").length;
+  return musts + Number(!!(c.bedsMin || c.bedsMax !== undefined) && home.beds === null) + Number(!!c.bathsMin && home.baths === null);
+}
+
 /** Yes counts 1, unknown 0.5, no 0. Wants higher in the list weigh more. */
 export function matchPercent(home: Home, wants: Feature[] = []): number | null {
   if (!wants.length) return null;
@@ -55,9 +63,9 @@ export function matchPercent(home: Home, wants: Feature[] = []): number | null {
 
 export function summarize(home: Home, c: PartialCriteria): HomeSummary {
   const asked = [...new Set([...(c.musts ?? []), ...(c.wants ?? [])])];
-  const { id, address, place, price, beds, baths, facts } = home;
+  const { id, address, place, location, type, price, beds, baths, sqft, yearBuilt, listedOn, asOf, facts } = home;
   return {
-    id, address, place, price, beds, baths,
+    id, address, place, location, type, price, beds, baths, sqft, yearBuilt, listedOn, asOf,
     match: matchPercent(home, c.wants),
     has: (Object.keys(facts) as Feature[]).filter((f) => facts[f].value === "yes"),
     lacks: asked.filter((f) => facts[f].value === "no"),
@@ -67,12 +75,11 @@ export function summarize(home: Home, c: PartialCriteria): HomeSummary {
 
 export function searchHomes(all: Home[], c: Criteria, offset = 0, limit = 8): SearchResult {
   const found = findHomes(all, c);
-  const unknownMusts = (h: Home) => (c.musts ?? []).filter((f) => h.facts[f].value === "unknown").length;
   const best = found.homes
     .map((home) => ({
       home,
       far: distance(home, c),
-      unsure: unknownMusts(home),
+      unsure: countUnsure(home, c),
       match: matchPercent(home, c.wants) ?? 0,
     }))
     .sort((a, b) =>

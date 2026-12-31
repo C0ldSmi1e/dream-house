@@ -1,4 +1,4 @@
-import { FEATURES, type Fact, type Feature, type Home } from "./core/types.ts";
+import { FEATURES, type Fact, type Feature, type Home, HOME_TYPES } from "./core/types.ts";
 
 // Made-up homes for trying the tools inside ChatGPT. The real product searches real homes.
 
@@ -20,7 +20,7 @@ const CITIES: City[] = [
 ];
 
 // Like the real sources: the Bay Area has no free records for these.
-const NOT_IN_BAY_AREA: Feature[] = ["porch", "garage", "basement", "fireplace", "central_air"];
+const NOT_IN_BAY_AREA: Feature[] = ["enclosed_porch", "garage", "basement", "fireplace", "central_air"];
 
 const NEARBY = {
   near_park: "Park", near_train: "Train", near_cafe: "Cafe", near_grocery: "Grocery",
@@ -47,7 +47,7 @@ export function makeTestHomes(perCity = 60): Home[] {
     const near = (what: string) => nearby.find((n) => n.what === what)!.minutesWalk <= 10;
 
     const is: Record<Feature, boolean> = {
-      porch: chance(0.45),
+      enclosed_porch: chance(0.45),
       garage: chance(0.5),
       basement: chance(0.5),
       fireplace: chance(0.35),
@@ -72,6 +72,10 @@ export function makeTestHomes(perCity = 60): Home[] {
     })) as Home["facts"];
 
     return {
+      // No real place, so no real street picture can be shown for a made-up home.
+      location: null,
+      type: HOME_TYPES[i % HOME_TYPES.length]!,
+      listedOn: AS_OF,
       id: `h${c * perCity + i + 1}`,
       address: `${between(10, 999)} ${pick(STREETS)}`,
       place: city.place,

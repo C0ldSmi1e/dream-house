@@ -12,8 +12,8 @@ export function HomeCard({ home, features, children }: { home: HomeSummary; feat
       <div className="body">
         <p className="facts">
           <strong>${home.price.toLocaleString("en-US")}</strong>
-          <span><BedDouble size={18} aria-label="Beds" /> {home.beds}</span>
-          <span><Bath size={18} aria-label="Baths" /> {home.baths}</span>
+          <span><BedDouble size={18} aria-label="Beds" /> {home.beds ?? "?"}</span>
+          <span><Bath size={18} aria-label="Baths" /> {home.baths ?? "?"}</span>
           {home.match !== null && <strong className="match">{home.match}%</strong>}
         </p>
         <p className="quiet">{home.place}</p>
