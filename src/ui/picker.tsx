@@ -38,11 +38,10 @@ export function Picker({ app, start, startPicks, fullscreen }: Props) {
   const criteria = { ...said, wants };
   const details = useDetails({ app, criteria, pictures, running, found: showHomes });
 
-  const load = (newSaid: PartialCriteria, newPicks: Pick[], off = removed) => run(async () => {
+  const load = (newSaid: PartialCriteria, newPicks: Pick[], off = removed) => run(async (current) => {
     const result = await call(app, "next_pair", { criteria: newSaid, picks: newPicks }, NextPair);
-    setSaid(newSaid);
+    if (!current()) return;
     setPicks(newPicks);
-    setRemoved(off);
     setNext(result);
     if (view === "pick" && (!result.pair || (newPicks.length > picks.length && newPicks.length % ROUND === 0))) setView("list");
     const search = { ...newSaid, wants: result.wants.filter((f) => !off.includes(f)) };
@@ -57,11 +56,16 @@ export function Picker({ app, start, startPicks, fullscreen }: Props) {
     if (view === "start") setView(next?.pair ? "pick" : "list");
   });
 
-  /** A change by hand wins over what the taps taught. */
+  /** A change by hand wins over what the taps taught. It shows at once, so quick taps in a row all count. */
   function change(changes: PartialCriteria) {
     const list = [...(changes.musts ?? musts), ...(changes.wants ?? wants)];
-    const off = [...new Set([...removed, ...(next?.wants ?? [])])].filter((f) => !list.includes(f));
-    load({ ...said, ...changes }, picks, changes.wants || changes.musts ? off : removed);
+    const off = [...new Set([...removed, ...musts, ...(next?.wants ?? [])])].filter((f) => !list.includes(f));
+    const newSaid = { ...said, ...changes };
+    const newRemoved = changes.wants || changes.musts ? off : removed;
+    setSaid(newSaid);
+    setRemoved(newRemoved);
+    if (next && changes.wants) setNext({ ...next, wants: changes.wants });
+    load(newSaid, picks, newRemoved);
   }
 
   async function showHomes(homes: Found) {

@@ -1,5 +1,5 @@
 import type { App } from "@modelcontextprotocol/ext-apps/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { z } from "zod";
 import type { HomeSummary, PartialCriteria, Pick } from "../core/types.ts";
 
@@ -15,19 +15,22 @@ export async function call<T>(app: App, name: string, args: Record<string, unkno
   return checked.data;
 }
 
-/** One request at a time, with errors shown and a way to try again. */
+/** Runs a request, with errors shown and a way to try again. A newer run replaces an older one, which should stop when `current()` is false. */
 export function useRun() {
   const [busy, setBusy] = useState(false);
   const [retry, setRetry] = useState<{ message: string; again: () => void }>();
-  async function run(work: () => Promise<void>) {
+  const latest = useRef(0);
+  async function run(work: (current: () => boolean) => Promise<void>) {
+    const id = ++latest.current;
+    const current = () => id === latest.current;
     setBusy(true);
     setRetry(undefined);
     try {
-      await work();
+      await work(current);
     } catch (e) {
-      setRetry({ message: e instanceof Error ? e.message : String(e), again: () => run(work) });
+      if (current()) setRetry({ message: e instanceof Error ? e.message : String(e), again: () => run(work) });
     } finally {
-      setBusy(false);
+      if (current()) setBusy(false);
     }
   }
   return { run, busy, retry };
