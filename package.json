@@ -9,12 +9,12 @@
     "check": "tsc"
   },
   "dependencies": {
+    "@duckdb/node-api": "2.0.0-r.1",
     "@modelcontextprotocol/ext-apps": "^2.2.0",
     "@modelcontextprotocol/server": "^2.6.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@duckdb/node-api": "2.0.0-r.1",
     "@modelcontextprotocol/client": "^2.6.0",
     "@modelcontextprotocol/core": "^2.6.0",
     "@types/bun": "~1.4",

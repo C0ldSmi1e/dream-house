@@ -2,16 +2,20 @@ import { Database } from "bun:sqlite";
 import { join } from "node:path";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { fixedHomes, liveHomes } from "./homes.ts";
+import { findAround } from "./loader/around.ts";
 import { createPictures } from "./pictures.ts";
 import { DATA_DIR, settings } from "./settings.ts";
 import { openStore } from "./store.ts";
 import { makeTestHomes, TEST_NOTE } from "./test-homes.ts";
 import { createTools, type ToolCall } from "./tools.ts";
 
-const REAL_NOTE = "Real listings, but some may be gone by now. Outside the Bay Area and Chicago area, we only know what the listing says.";
+const REAL_NOTE = "Real listings, but some may be gone by now. Outside the Bay Area and Chicago area, we only know what the listing and maps say.";
 
 // Prepared areas are read once, so restart the server after a load.
-const real = liveHomes({ db: openStore(DATA_DIR), dataDir: DATA_DIR, key: settings.RENTCAST_API_KEY });
+const real = liveHomes({
+  db: openStore(DATA_DIR), dataDir: DATA_DIR,
+  key: settings.RENTCAST_API_KEY, liveLimit: settings.RENTCAST_MONTHLY_CALLS, findAround,
+});
 const count = real.all().length;
 const { homes, note } = count ? { homes: real, note: REAL_NOTE } : { homes: fixedHomes(makeTestHomes()), note: TEST_NOTE };
 console.log(count ? `${count} real homes` : "No homes loaded, so using made-up ones");

@@ -8,8 +8,7 @@ import { openStore, replaceHomes } from "../store.ts";
 import { openAddressBook } from "./address-book.ts";
 import { addressKeys } from "./address.ts";
 import { AREAS, RECORDS } from "./areas.ts";
-import { fillFlood, floodAt } from "./flood.ts";
-import { latestRelease, mapFacts } from "./maps.ts";
+import { findAround } from "./around.ts";
 import { pickRecord, rebuiltSince } from "./match.ts";
 import { buildHome, pickListings, type Around, type Offer, type Record } from "./profile.ts";
 import { savedPages } from "./rentcast.ts";
@@ -43,22 +42,10 @@ for (const { state, county, source } of RECORDS) {
 }
 
 const around = new Map<Offer, Around>();
-const places = AREAS.map((area) => ({
-  area,
-  homes: offers.filter((offer) => offer.area === area.name)
-    .map((offer) => ({ offer, point: { lat: offer.listing.latitude!, lon: offer.listing.longitude! } })),
-})).filter(({ homes }) => homes.length);
-const release = await latestRelease();
-const checkedOn = new Date().toISOString().slice(0, 10);
-for (const { area, homes } of places) {
-  const points = homes.map(({ point }) => point);
-  await fillFlood(book.db, points);
-  const maps = await mapFacts(area, points, release);
-  for (const { offer, point } of homes) {
-    const found = maps.at(point);
-    if (found) around.set(offer, { ...found, release, lowFloodRisk: floodAt(book.db, point), checkedOn });
-  }
-  console.log(`${area.name}: map facts for ${homes.length} homes`);
+for (const { name, circle } of AREAS) {
+  const found = await findAround(book.db, offers.filter((offer) => offer.area === name), circle);
+  for (const [offer, facts] of found) around.set(offer, facts);
+  console.log(`${name}: map facts for ${found.size} homes`);
 }
 
 const homes = offers.map((offer) => buildHome(offer, records.get(offer) ?? null, around.get(offer) ?? null));

@@ -57,7 +57,7 @@ flowchart TB
 
 **Two kinds of place**
 - **Prepared areas** (Bay Area and Chicago area): all sale listings, joined to public records and maps ahead of time.
-- **Anywhere else in the US:** one live RentCast call returns up to 500 real listings. We save them for a month. These homes have only what the listing says, and the rest is `unknown`. The same happens for a prepared area with no homes to rent or buy in that city, such as San Francisco rentals.
+- **Anywhere else in the US:** one live RentCast call returns up to 500 real listings. We save them for a month. About 20 seconds later, map and flood facts are added: yard, quiet street, flood risk, and parks, trains, cafes and groceries nearby. Garage, basement and other building facts stay `unknown`. The same happens for a prepared area with no homes to rent or buy in that city, such as San Francisco rentals.
 
 **Rules**
 - Listings often leave out beds, baths, size or year. We store `null`, which means unknown, never 0.
@@ -115,9 +115,11 @@ Counts come from Realtor.com, at 500 per call: Bay Area 6,919 ([San Francisco-Oa
 - Every call goes through one function. It adds 1 to a counter in SQLite *before* calling and refuses at 38, which leaves 7 for live searches and 5 as a safety margin. Refused calls come off again, because RentCast [bills only successful ones](https://developers.rentcast.io/reference/billing-and-pricing). A timeout still counts. The count covers the last 31 days, which is safe for any billing date.
 - The key lives only in `.env`, and only on one machine at a time, because each machine counts its own calls. The count travels inside `dream-house.db`. The key never goes in git, chat or logs.
 - Every raw response is saved. Development and tests replay saved copies and never call RentCast.
-- One search can use at most 1 live call. It gives up after 45 seconds. Live searches stop at 45 calls, and then we say so and offer places already loaded.
+- One search can use at most 1 live call. It gives up after 45 seconds. Live searches stop at `RENTCAST_MONTHLY_CALLS`, 45 unless changed, and then we say so and offer places already loaded.
 - Google: we count each picture before it loads and stop at 300 of each type a day, at most 9,300 a month. Google's own [daily quota](https://developers.google.com/maps/billing-and-pricing/manage-costs) is set to 300 too, with 0 unsigned requests. After that we show USDA aerial photos.
 - Every Google picture URL is [signed](https://developers.google.com/maps/digital-signature) on our server. The key is visible in the URL, but is useless without the secret, which stays in `.env`.
+
+**More places:** calls past 50 cost $0.20 each, so `RENTCAST_MONTHLY_CALLS=150` means at most $20 a month and about 100 more new places. RentCast's next plan is $74 a month for 1,000. We found no free source of current listings for the whole US that allows this use.
 
 **Trade-off:** listings refresh monthly, so some will be gone. Every result shows its "as of" date. Refresh right before the demo.
 

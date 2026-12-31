@@ -2,10 +2,11 @@
 import type { Deal } from "../core/types.ts";
 import { cookCounty, sanFrancisco, type RecordSource } from "./records.ts";
 
+export type Circle = { lat: number; lon: number; miles: number };
 export type Area = {
   name: string;
   /** Listings are fetched in one circle, because RentCast can't search by county. */
-  circle: { lat: number; lon: number; miles: number };
+  circle: Circle;
   maxCalls: Record<Deal, number>;
 };
 
