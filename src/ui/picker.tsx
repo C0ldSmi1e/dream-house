@@ -53,7 +53,9 @@ export function Picker({ app, start, startPicks, fullscreen }: Props) {
 
   const begin = () => run(async () => {
     setInChat(!(await goFullscreen(app)));
-    if (view === "start") setView(next?.pair ? "pick" : "list");
+    // After a full round, go back to the list, where the homes are one tap away.
+    const roundDone = picks.length > 0 && picks.length % ROUND === 0;
+    if (view === "start") setView(next?.pair && !roundDone ? "pick" : "list");
   });
 
   /** A change by hand wins over what the taps taught. It shows at once, so quick taps in a row all count. */
