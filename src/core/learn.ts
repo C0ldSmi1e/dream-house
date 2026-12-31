@@ -51,11 +51,19 @@ export function learnTaste(homes: Home[], picks: Pick[]): Taste {
   return taste;
 }
 
+/** No home can be both, so we learn only the stronger one, and neither on a tie. */
+const OPPOSITE: Partial<Record<Feature, Feature>> = { older_home: "newer_home", newer_home: "older_home" };
+
 /** What the person typed or placed by hand stays first, in order. Learned wants follow. */
 export function rankWants(taste: Taste, c: PartialCriteria): Feature[] {
   const set = c.wants ?? [];
+  const byHand = [...set, ...(c.musts ?? [])];
+  const loses = (f: Feature) => {
+    const other = OPPOSITE[f];
+    return !!other && (byHand.includes(other) || taste[other].weight >= taste[f].weight);
+  };
   const learned = FEATURES
-    .filter((f) => taste[f].weight > 0 && !set.includes(f) && !c.musts?.includes(f))
+    .filter((f) => taste[f].weight > 0 && !byHand.includes(f) && !loses(f))
     .sort((a, b) => taste[b].weight - taste[a].weight);
   return [...set, ...learned].slice(0, MAX_WANTS);
 }

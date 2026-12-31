@@ -149,7 +149,7 @@ export type PicturesResult = z.infer<typeof PicturesResult>;
 
 /** What the screen gets from the two tools that open it. */
 export const ScreenData = z.discriminatedUnion("view", [
-  z.object({ view: z.literal("picking"), criteria: PartialCriteria, picks: z.array(Pick) }),
+  z.object({ view: z.literal("picking"), criteria: PartialCriteria, picks: z.array(Pick), note: z.string() }),
   z.object({ view: z.literal("homes"), criteria: PartialCriteria, homes: z.array(HomeSummary), note: z.string() }),
 ]);
 export type ScreenData = z.infer<typeof ScreenData>;

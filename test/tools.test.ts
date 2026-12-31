@@ -50,7 +50,7 @@ test("offers read-only tools, and hides the screen's own two from ChatGPT", asyn
 test("a whole conversation: pick, search, cheaper, show, details", async () => {
   const { call, calls } = await connect();
   const criteria = { deal: "buy", places: ["Chicago area"] };
-  assert.deepEqual((await call("start_picking", { criteria })).data, { view: "picking", criteria, picks: [] });
+  assert.deepEqual((await call("start_picking", { criteria })).data, { view: "picking", note: TEST_NOTE, criteria, picks: [] });
 
   const picks: unknown[] = [];
   let wants: string[] = [];
@@ -64,7 +64,7 @@ test("a whole conversation: pick, search, cheaper, show, details", async () => {
 
   // They type a new place while picking: same taps, new place.
   const moved = { ...criteria, places: ["Oak Park, IL"] };
-  assert.deepEqual((await call("start_picking", { criteria: moved, picks })).data, { view: "picking", criteria: moved, picks });
+  assert.deepEqual((await call("start_picking", { criteria: moved, picks })).data, { view: "picking", note: TEST_NOTE, criteria: moved, picks });
   const pair = (await call("next_pair", { criteria: moved, picks })).data;
   assert.deepEqual(pair.wants, wantsAfter(picks));
   assert.ok(pair.total > 0);

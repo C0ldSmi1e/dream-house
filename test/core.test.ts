@@ -89,6 +89,16 @@ test("taps teach wants, and what the person set stays first", () => {
   assert.deepEqual(wants(["garage"]), ["garage", "enclosed_porch"]);
 });
 
+test("never learns both older and newer", () => {
+  const old = home({ older_home: "yes" });
+  const fresh = home({ newer_home: "yes" });
+  const both: Pick = { kind: "homes", a: old.id, b: fresh.id, answer: "both" };
+  const wants = (picks: Pick[], set: Feature[] = []) => rankWants(learnTaste([old, fresh], picks), { wants: set });
+  assert.deepEqual(wants([both]), []);
+  assert.ok(!wants([both, { ...both, answer: "b" }]).includes("older_home"));
+  assert.deepEqual(wants([both], ["older_home"]), ["older_home"]);
+});
+
 test("pairs never repeat, skip Musts and features no home has, and end", () => {
   const some: Feature[] = ["enclosed_porch", "garage", "fireplace"];
   const homes = Array.from({ length: 20 }, (_, i) =>

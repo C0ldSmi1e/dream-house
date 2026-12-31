@@ -12,7 +12,7 @@ export type ToolCall = { tool: string; ms: number; input: unknown; error?: strin
 
 type Options = {
   homes: Home[];
-  /** Said with every answer that holds homes, such as "These homes are made up". */
+  /** Where the homes come from, such as "These homes are made up". Shown on screen, and said by ChatGPT. */
   note: string;
   pictures: (homes: Home[]) => Promise<PicturesResult>;
   /** The built screen, as one HTML string */
@@ -25,7 +25,7 @@ const INSTRUCTIONS = `Dream House helps people find a US home to buy or rent.
 - They know? Call search_homes, then show_homes once with the best IDs.
 - Send all criteria every time, starting from the newest, including the screen's.
 - They change something while picking? Call start_picking with the change and their picks.
-- Only mention homes the tools return.
+- Only mention homes the tools return, and their note.
 - Wishes that fit no feature go in cannotCheck; say so.
 - Never ask about kids or family.`;
 
@@ -79,7 +79,7 @@ export function createTools({ homes, note, pictures, screen, onCall }: Options):
     "start_picking",
     ({ criteria, picks }: { criteria: PartialCriteria; picks: Pick[] }): ScreenData => {
       learnTaste(homes, picks); // Refuses homes that don't exist
-      return { view: "picking", criteria, picks };
+      return { view: "picking", note, criteria, picks };
     },
     () => "The picking screen is open. Let the person tap. Their criteria will follow from the screen.",
   ));
