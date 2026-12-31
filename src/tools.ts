@@ -22,12 +22,12 @@ type Options = {
 };
 
 const INSTRUCTIONS = `Dream House helps people find a US home to buy or rent.
-- Unsure what they want? Call start_picking, don't ask many questions.
-- They know? search_homes, then show_homes once with the best IDs.
+- Unsure? Call start_picking, don't ask many questions.
+- Sure? search_homes, then show_homes at once with the best IDs.
 - Send all criteria every time, starting from the newest, including the screen's.
 - They change something while picking? Call start_picking with the change and their picks.
 - Only mention homes the tools return, and their note.
-- Wishes that fit no feature go in cannotCheck; say so.
+- Wishes that fit no feature go in cannotCheck; say so. No web search.
 - Never ask about kids or family.`;
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
@@ -90,7 +90,8 @@ export function createTools({ homes, note, pictures, screen, onCall }: Options):
   server.registerTool("search_homes", {
     title: "Search homes",
     description: "Finds homes to buy or rent, best match first, and totals per place. "
-      + "Use for every new search, change or comparison of places. Shows nothing on screen.",
+      + "Use for every new search, change or comparison of places. Shows nothing on screen, so call show_homes right after. "
+      + "Don't search the web for wishes we can't check, unless they ask.",
     inputSchema: z.object({
       criteria: Criteria,
       offset: z.number().int().min(0).default(0).describe("Skip this many homes to see more"),
